@@ -51,16 +51,16 @@ def extract_crops(x, centre):
     crops = torch.zeros(B, C, 28, 28, device=x.device, dtype=x.dtype)
 
     for b in range(B):
-        cy = int(centre[b, 0].item())
-        cx = int(centre[b, 1].item())
+        cy = int(centres[b, 0].item())
+        cx = int(centres[b, 1].item())
         top, bottom = cy - 14, cy + 14
         left, right = cx - 14, cx + 14
 
         #check that centres are valid
-        if top < 0 or bottom > height or left < 0 or right > width:
+        if top < 0 or bottom > H or left < 0 or right > W:
             raise ValueError(
                 f"Crop centred at ({cy}, {cx}) extends beyond image "
-                f"boundaries {(height, width)}.")
+                f"boundaries {(H, W)}.")
 
         crops[b] = x[b, :, top:bottom, left:right]
 
@@ -102,7 +102,7 @@ def insert_crop(x, crop, centre):
     the coordinates specified by centre.
     """
 
-    B = x.shape[0]
+    B, _, H, W = x.shape
 
     for b in range(B):
         cy = int(centre[b, 0].item())
@@ -110,10 +110,10 @@ def insert_crop(x, crop, centre):
         top, bottom = cy - 14, cy + 14
         left, right = cx - 14, cx + 14
 
-        if top < 0 or bottom > height or left < 0 or right > width:
+        if top < 0 or bottom > H or left < 0 or right > W:
             raise ValueError(
                 f"Crop centred at ({cy}, {cx}) extends beyond image "
-                f"boundaries {(height, width)}."
+                f"boundaries {(H, W)}."
             )
 
         x[b, :, top:bottom, left:right] = crop
@@ -166,7 +166,7 @@ def insert_crop_grad_in_image(x, grad_crop, centre, scale_param, fill_mode="none
     the ratio between the norm of grad_crop and the norm of x before
     applying scale_param.
     """
-
+    B, _, H, W = x.shape
     grad_F = torch.zeros_like(x)
 
     if fill_mode == "scaled_x":
@@ -174,17 +174,17 @@ def insert_crop_grad_in_image(x, grad_crop, centre, scale_param, fill_mode="none
         scale = grad_crop.norm() / (x_scaled.norm() + 1e-8)
         grad_F = scale_param * x_scaled * scale
 
-    for b in range(x.shape[0]):
+    for b in range(B):
         cy = int(centre[b, 0].item())
         cx = int(centre[b, 1].item())
 
         top, bottom = cy - 14, cy + 14
         left, right = cx - 14, cx + 14
 
-        if top < 0 or bottom > height or left < 0 or right > width:
+        if top < 0 or bottom > H or left < 0 or right > W:
             raise ValueError(
                 f"Crop centred at ({cy}, {cx}) extends beyond image "
-                f"boundaries {(height, width)}."
+                f"boundaries {(H, W)}."
             )
 
         grad_F[b, :, top:bottom, left:right] = grad_crop[b]
