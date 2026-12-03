@@ -65,8 +65,10 @@ class CTDataset(Dataset):
         cut : bool
             Allow the source image to extend beyond the canvas boundaries.
         seed : int
-            Base seed; sample index is added to make placement and sinogram noise
-            reproducible per item.
+            Base seed; sample index is added to a per-item torch.Generator for image
+            placement and Gaussian detector noise. Poisson noise and optional
+            source-image noise use PyTorch's global random generator; random
+            SIRT iteration selection uses Python's global random generator.
         max_len : int or None
             Optional cap on the number of source examples exposed by the dataset.
         device : str or torch.device
