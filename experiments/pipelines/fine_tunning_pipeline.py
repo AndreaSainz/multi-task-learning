@@ -5,11 +5,11 @@ from tomosipo.torch_support import to_autograd
 import numpy as np
 import tomosipo as ts
 from torch.utils.data import DataLoader, random_split
-from code.dataloader.data_loader import FashionMnistDataset
-from code.models.classifier import CNNClassifier
-from code.models.denoiser import ResUNetDenoiser
-from code.utils.metrics import compute_psnr_results, compute_ssim, compute_mse, update_confusion_matrix, metrics_from_confusion_matrix
-from code.utils.markov_process import build_transition_matrix, markov_chain_uniform_noise
+from multitask_ct.data.data_loader import FashionMnistDataset
+from multitask_ct.models.classifier import CNNClassifier
+from multitask_ct.models.denoiser import ResUNetDenoiser
+from multitask_ct.utils.metrics import compute_psnr_results, compute_ssim, compute_mse, update_confusion_matrix, metrics_from_confusion_matrix
+from multitask_ct.utils.markov_process import build_transition_matrix, markov_chain_uniform_noise
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt

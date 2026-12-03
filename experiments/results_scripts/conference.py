@@ -12,11 +12,11 @@ import json
 from LION.classical_algorithms.fdk import fdk
 from accelerate import Accelerator
 from tomosipo.torch_support import to_autograd
-from code.ct_recon.operators import ct_operator
-from code.utils.logger import setup_logger
-from code.models.classifier import CNNClassifier
-from code.dataloader.data_import import import_data
-from code.utils.metrics import compute_psnr_results
+from multitask_ct.ct.operators import ct_operator
+from multitask_ct.utils.logger import setup_logger
+from multitask_ct.models.classifier import CNNClassifier
+from multitask_ct.data.data_import import import_data
+from multitask_ct.utils.metrics import compute_psnr_results
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt

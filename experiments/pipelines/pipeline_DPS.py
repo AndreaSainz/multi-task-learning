@@ -10,12 +10,12 @@ import os
 import random
 from accelerate import Accelerator
 from tomosipo.torch_support import to_autograd
-from code.ct_recon.operators import ct_operator
-from code.utils.logger import setup_logger
-from code.dataloader.data_import import import_data
-from code.models.score_unet import ContextUnet, ddpm_schedules
-from code.ct_recon.SIRT import normalization_matrices, sirt_method
-from code.utils.metrics import compute_psnr_results, compute_ssim, compute_mse, update_confusion_matrix, metrics_from_confusion_matrix
+from multitask_ct.ct.operators import ct_operator
+from multitask_ct.utils.logger import setup_logger
+from multitask_ct.data.data_import import import_data
+from multitask_ct.models.score_unet import ContextUnet, ddpm_schedules
+from multitask_ct.ct.SIRT import normalization_matrices, sirt_method
+from multitask_ct.utils.metrics import compute_psnr_results, compute_ssim, compute_mse, update_confusion_matrix, metrics_from_confusion_matrix
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt

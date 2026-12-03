@@ -1,5 +1,5 @@
 import random
-from code.utils.image_cropping import extract_crops, insert_crop
+from multitask_ct.utils.image_cropping import extract_crops, insert_crop
 import torch
 
 

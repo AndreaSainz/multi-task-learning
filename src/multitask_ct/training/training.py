@@ -567,8 +567,8 @@ def train(model, config):
 if __name__ == "__main__":
 
     # Example usage
-    from code.models.classifier import CNNClassifier
-    from code.models.denoiser import ResUNetDenoiser
+    from multitask_ct.models.classifier import CNNClassifier
+    from multitask_ct.models.denoiser import ResUNetDenoiser
 
     #classifier
     model = CNNClassifier()

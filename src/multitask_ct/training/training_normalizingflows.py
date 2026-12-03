@@ -11,8 +11,8 @@ from accelerate import Accelerator
 from tomosipo.torch_support import to_autograd
 import tomosipo as ts
 from torch.utils.data import DataLoader, random_split
-from code.dataloader.data_loader import MnistDataset
-from code.utils.metrics import compute_psnr_results, compute_ssim, compute_mse, update_confusion_matrix, metrics_from_confusion_matrix
+from multitask_ct.data.data_loader import MnistDataset
+from multitask_ct.utils.metrics import compute_psnr_results, compute_ssim, compute_mse, update_confusion_matrix, metrics_from_confusion_matrix
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt

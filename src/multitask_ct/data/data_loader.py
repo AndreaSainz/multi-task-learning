@@ -1,5 +1,4 @@
-#from torchvision.datasets import FashionMNIST
-from torchvision.datasets import MNIST
+from torchvision.datasets import FashionMNIST, MNIST
 from torch.utils.data import Dataset
 from torchvision import transforms
 from tomosipo.torch_support import to_autograd
@@ -31,10 +30,10 @@ their parallel-beam projections with realistic noise:
 
 """
 
-class FashionMnistDataset(Dataset):
+class CTDataset(Dataset):
 
     def __init__(self, training, testing, A, dimension=(50, 50), num_angles=60, sigma = 0.1, i_0 = 10**5, constant = 10**2, noisy_images=False,
-                sigma_image=0.1, sirt_images = False, sirt_iterations = 30, sirt_alpha = 1/(53.595951080322266)**2,cut = False,  seed = 29072000, max_len = None,  device="cuda"):
+                sigma_image=0.1, sirt_images = False, sirt_iterations = 30, sirt_alpha = 1/(53.595951080322266)**2,cut = False,  seed = 29072000, max_len = None,  device="cuda", dataset_name="mnist"):
         """
         Initialize the MNIST CT dataset.
 
@@ -202,15 +201,17 @@ class FashionMnistDataset(Dataset):
         self.max_len = max_len
         self.device = torch.device(device)
 
-        #load mnist dataset 
+        #load dataset 
         transform = transforms.ToTensor()
 
-        if self.training:
-            self.data = MNIST(root="data", train=True, download=True, transform=transform)
-            #self.data = FashionMNIST(root="data", train=True, download=True, transform=transform)
-        elif self.testing:
-            self.data = MNIST(root="data", train=False, download=True, transform=transform)
-            #self.data = FashionMNIST(root="data", train=False, download=True, transform=transform)
+        dataset_classes = { "mnist": MNIST, "fashion_mnist": FashionMNIST,}
+
+        if dataset_name not in dataset_classes:
+            valid_names = ", ".join(dataset_classes)
+            raise ValueError( f"Unknown dataset_name {dataset_name!r}. " f"Choose one of: {valid_names}.")
+
+        dataset_class = dataset_classes[dataset_name]
+        self.data = dataset_class( root="data", train=self.training, download=True, transform=transform,)
 
         # Create tomosipo volume and projection geometry
         self.A = to_autograd(A,   is_2d=True, num_extra_dims=1)  
@@ -511,4 +512,15 @@ class FashionMnistDataset(Dataset):
             'centre': torch.tensor(center, dtype=torch.float32)
         }
 
-        
+
+
+class MnistDataset(CTDataset):
+    def __init__(self, *args, **kwargs):
+        kwargs["dataset_name"] = "mnist"
+        super().__init__(*args, **kwargs)
+
+
+class FashionMnistDataset(CTDataset):
+    def __init__(self, *args, **kwargs):
+        kwargs["dataset_name"] = "fashion_mnist"
+        super().__init__(*args, **kwargs)

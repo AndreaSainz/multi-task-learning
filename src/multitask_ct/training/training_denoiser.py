@@ -9,8 +9,8 @@ from torchvision import datasets, transforms
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from code.models.classifier import CNNClassifier
-from code.models.denoiser import ResUNetDenoiser
+from multitask_ct.models.classifier import CNNClassifier
+from multitask_ct.models.denoiser import ResUNetDenoiser
 import numpy as np
 import random 
 

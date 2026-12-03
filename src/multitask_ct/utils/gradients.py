@@ -7,8 +7,8 @@ import matplotlib
 matplotlib.use("Agg")
 import os
 import matplotlib.pyplot as plt
-from code.ct_recon.SIRT import sirt_step
-from code.utils.image_cropping import extract_crops, insert_crop_grad_in_image
+from multitask_ct.ct.SIRT import sirt_step
+from multitask_ct.utils.image_cropping import extract_crops, insert_crop_grad_in_image
 
 
 

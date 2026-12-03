@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "multitask-ct"
+version = "0.1.0"
+description = "Tools for multi-task learning and CT reconstruction experiments"
+requires-python = ">=3.10"
+dependencies = [
+    "accelerate",
+    "matplotlib",
+    "normflows",
+    "numpy",
+    "pandas",
+    "pytorch-msssim",
+    "scikit-learn",
+    "tomosipo",
+    "torch",
+    "torchvision",
+    "tqdm",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["multitask_ct*"]

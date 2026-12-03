@@ -9,7 +9,7 @@ import gc
 
 def import_data(training, validation, length_train, length_validation, A, num_angles, sigma_data, i_0, H, W, noisy_images,
                 sigma_image, sirt_images, sirt_iterations, sirt_alpha, batch_size, seed, 
-            logger, accelerator, device):
+            logger, accelerator, device, dataset_name="mnist"):
     """
     Create stratified PyTorch DataLoaders for the FashionMNISTDataset CT dataset.
 
@@ -111,7 +111,7 @@ def import_data(training, validation, length_train, length_validation, A, num_an
 
 
     # Import data with curstom dataloader 
-    data = FashionMnistDataset(training = training,
+    data = CTDataset(training = training,
                     testing= not training, 
                     A = A, 
                     dimension = (H,W), 
@@ -126,7 +126,8 @@ def import_data(training, validation, length_train, length_validation, A, num_an
                     cut = False,
                     seed = seed,
                     max_len = None,
-                    device = device)
+                    device = device,
+                    dataset_name=dataset_name)
 
     # get the labels from FashionMNIST dataset directly
     labels = np.array(data.data.targets)

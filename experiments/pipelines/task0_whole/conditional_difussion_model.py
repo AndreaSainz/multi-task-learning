@@ -5,14 +5,14 @@ from tomosipo.torch_support import to_autograd
 import numpy as np
 import tomosipo as ts
 from torch.utils.data import DataLoader, random_split
-from code.dataloader.data_import import import_data
-from code.pipelines.pipelines import inverse_only_pipeline
-from code.models.score_unet import ContextUnet, ddpm_schedules
-from code.utils.image_cropping import extract_crops, insert_crop
-from code.utils.image_initilization import true_images_lines
-from code.utils.plots import images_plots, psnr_plots, ssim_plots
-from code.utils.logger import setup_logger
-from code.ct_recon.operators import ct_operator
+from multitask_ct.data.data_import import import_data
+from multitask_ct.pipelines.pipelines import inverse_only_pipeline
+from multitask_ct.models.score_unet import ContextUnet, ddpm_schedules
+from multitask_ct.utils.image_cropping import extract_crops, insert_crop
+from multitask_ct.utils.image_initilization import true_images_lines
+from multitask_ct.utils.plots import images_plots, psnr_plots, ssim_plots
+from multitask_ct.utils.logger import setup_logger
+from multitask_ct.ct.operators import ct_operator
 import matplotlib
 import logging
 matplotlib.use("Agg")
