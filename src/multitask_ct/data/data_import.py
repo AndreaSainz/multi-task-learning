@@ -1,10 +1,11 @@
-from multitask_ct.data.data_loader import FashionMnistDataset
 import numpy as np
 import torch
 from collections import Counter
 from sklearn.model_selection import train_test_split
 from torch.utils.data import Subset
 from torch.utils.data import DataLoader, random_split
+from multitask_ct.data.config import DatasetConfig
+from multitask_ct.data.factory import create_ct_dataset
 import gc
 
 def import_data(training, validation, length_train, length_validation, A, num_angles, sigma_data, i_0, H, W, noisy_images,
@@ -111,23 +112,22 @@ def import_data(training, validation, length_train, length_validation, A, num_an
 
 
     # Import data with curstom dataloader 
-    data = CTDataset(training = training,
-                    testing= not training, 
-                    A = A, 
-                    dimension = (H,W), 
-                    num_angles = num_angles, 
-                    sigma = sigma_data,
-                    i_0 = i_0,
-                    noisy_images=noisy_images,
-                    sigma_image=sigma_image, 
-                    sirt_images=sirt_images ,
-                    sirt_iterations=sirt_iterations, 
-                    sirt_alpha=sirt_alpha,
-                    cut = False,
-                    seed = seed,
-                    max_len = None,
-                    device = device,
-                    dataset_name=dataset_name)
+    dataset_config = DatasetConfig(
+        dataset_name=dataset_name,
+        split="train" if training else "test",
+        dimension=(H, W),
+        num_angles=num_angles,
+        sigma=sigma_data,
+        i_0=i_0,
+        noisy_images=noisy_images,
+        sigma_image=sigma_image,
+        sirt_images=sirt_images,
+        sirt_iterations=sirt_iterations,
+        sirt_alpha=sirt_alpha,
+        seed=seed,
+        device=str(device))
+
+    data = create_ct_dataset(A, dataset_config)
 
     # get the labels from FashionMNIST dataset directly
     labels = np.array(data.data.targets)
