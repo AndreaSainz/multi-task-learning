@@ -1,9 +1,4 @@
 import torch
-import torch.nn.functional as F
-from accelerate import Accelerator
-from tomosipo.torch_support import to_autograd
-import tomosipo as ts
-import os
 
 def extract_crops(x, centre):
     """
@@ -13,53 +8,65 @@ def extract_crops(x, centre):
     Parameters
     ----------
         x : torch.Tensor
-            Batch of input images with shape ``(B, 1, H, W) or (B, H, W)``.
-
-        centre : torch.Tensor
-            Tensor containing the center coordinates of each image with shape
-            (B, 2). For each sample, centre[b, 0  corresponds to the
-            vertical (y) coordinate and centre[b, 1  corresponds to the
-            horizontal (x) coordinate.
+        Batch of grayscale images with shape ``(B, H, W)``, or batch of
+        images with explicit channels and shape ``(B, C, H, W)``.
+    centre : tuple[int, int] or torch.Tensor
+        Centre coordinates in ``(y, x)`` order. A single pair is applied to
+        every image. Alternatively, provide one pair per image with shape
+        ``(B, 2)``.
 
     Returns
     -------
     torch.Tensor
-        Batch of extracted crops with shape (B, 1, 28, 28).
+        Crops with shape ``(B, C, 28, 28)``. Grayscale inputs receive a
+        channel dimension, so ``(B, H, W)`` returns ``(B, 1, 28, 28)``.
 
-    Notes
-    -----
-    The crop is centered at the provided coordinates and extends 14 pixels
-    in each direction, resulting in a 28x28 image.
+    Raises
+    ------
+    ValueError
+        If ``x`` or ``centre`` has an unsupported shape, the number of centres
+        does not match the batch size, or a crop extends beyond an image.
     """
-    
-    dims = x.ndim
-    # If x has shape (B, H, W), add channel dimension
-    if dims == 3:
+    if x.ndim == 3:
+        # Grayscale batch: (B, H, W) -> (B, 1, H, W)
         x = x.unsqueeze(1)
-
-    elif dims != 4:
+    elif x.ndim != 4:
         raise ValueError(
-            f"x must have 3 or 4 dimensions, but got {dims}"
-        )
+            f"x must have shape (B, H, W) or (B, C, H, W); "
+            f"got {tuple(x.shape)}.")
 
 
     B, C, H, W = x.shape
+    centres = torch.as_tensor(centre, device=x.device)
+    
+    if centres.ndim == 1:
+        if centres.numel() != 2:
+            raise ValueError("A single centre must contain (y, x) coordinates.")
+        centres = centres.unsqueeze(0).expand(batch_size, -1)
+    elif centres.shape != (batch_size, 2):
+        raise ValueError(
+            f"centre must have shape (2,) or ({batch_size}, 2); "
+            f"got {tuple(centres.shape)}.")
+
     crops = torch.zeros(B, C, 28, 28, device=x.device, dtype=x.dtype)
-
-    # Convert tuple to tensor if necessary
-    if isinstance(centre, tuple):
-        centre = torch.tensor( centre, device=x.device).unsqueeze(0).expand(B, -1)
-
 
     for b in range(B):
         cy = int(centre[b, 0].item())
         cx = int(centre[b, 1].item())
-        crops[b:b+1] = x[b:b+1, :, cy-14:cy+14, cx-14:cx+14]
+        top, bottom = cy - 14, cy + 14
+        left, right = cx - 14, cx + 14
 
-    if dims == 3:
-        crops = crops.squeeze(0)
+        #check that centres are valid
+        if top < 0 or bottom > height or left < 0 or right > width:
+            raise ValueError(
+                f"Crop centred at ({cy}, {cx}) extends beyond image "
+                f"boundaries {(height, width)}.")
+
+        crops[b] = x[b, :, top:bottom, left:right]
 
     return crops
+
+
 
 
 def insert_crop(x, crop, centre):
@@ -100,7 +107,16 @@ def insert_crop(x, crop, centre):
     for b in range(B):
         cy = int(centre[b, 0].item())
         cx = int(centre[b, 1].item())
-        x[b:b+1, :, cy-14:cy+14, cx-14:cx+14] = crop
+        top, bottom = cy - 14, cy + 14
+        left, right = cx - 14, cx + 14
+
+        if top < 0 or bottom > height or left < 0 or right > width:
+            raise ValueError(
+                f"Crop centred at ({cy}, {cx}) extends beyond image "
+                f"boundaries {(height, width)}."
+            )
+
+        x[b, :, top:bottom, left:right] = crop
     
     return x
 
@@ -161,7 +177,17 @@ def insert_crop_grad_in_image(x, grad_crop, centre, scale_param, fill_mode="none
     for b in range(x.shape[0]):
         cy = int(centre[b, 0].item())
         cx = int(centre[b, 1].item())
-        grad_F[b:b+1, :, cy-14:cy+14, cx-14:cx+14] = grad_crop[b:b+1]
+
+        top, bottom = cy - 14, cy + 14
+        left, right = cx - 14, cx + 14
+
+        if top < 0 or bottom > height or left < 0 or right > width:
+            raise ValueError(
+                f"Crop centred at ({cy}, {cx}) extends beyond image "
+                f"boundaries {(height, width)}."
+            )
+
+        grad_F[b, :, top:bottom, left:right] = grad_crop[b]
 
     return grad_F
 

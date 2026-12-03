@@ -437,7 +437,7 @@ class CTDataset(Dataset):
                 x, _ = sirt_method(self.A, self.AT, x, noisy_sino, self.D, self.M, self.sirt_alpha)
                 if i in save_iterations or i == iters:
                     x_crop = extract_crops(x, center)
-                    sirt_recon.append(x_crop.squeeze(0).clone())
+                    sirt_recon.append(x_crop[0, 0].clone())
 
             return {
                 'mnist_image': img,
@@ -462,6 +462,9 @@ class CTDataset(Dataset):
             'label': label,
             'centre': torch.tensor(center, dtype=torch.float32)
         }
+
+
+
 
 
 
