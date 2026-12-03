@@ -1,3 +1,10 @@
+"""MNIST-family datasets with simulated CT measurements.
+
+CTDataset embeds a source image in a larger canvas, projects it with a
+TomoSipo operator, and adds Poisson and Gaussian sinogram noise. It can also
+return source-image noise or optional SIRT reconstructions.
+"""
+
 from torchvision.datasets import FashionMNIST, MNIST
 from torch.utils.data import Dataset
 from torchvision import transforms
@@ -9,120 +16,68 @@ import tomosipo as ts
 import random
 import torch
 
-"""
-FashionMNIST CT Dataset — Parallel-Beam Tomography
-------------------------------------------
 
-This dataset generates simple 2D CT phantoms from FashionMNIST images and simulates
-their parallel-beam projections with realistic noise:
-
-1. Loads FashionMNIST images (train or test split).
-2. Embeds each digit in a larger zero-padded canvas to form a 2D phantom.
-3. Applies random translations so clothes appear at different positions.
-   - Optionally allows the cloth to be partially outside the canvas (`cut=True`).
-4. Uses an external tomosipo operator `A` to compute parallel-beam sinograms.
-5. Adds Poisson (photon counting) + Gaussian (detector) noise to the sinograms.
-6. Returns a dictionary with:
-       - noisy_sinogram: noisy projection data
-       - ground_truth_image: clean padded MNIST phantom
-       - label: original FashionMNIST class (0–9)
-       - center: FashionMNIST center coordinates in the canvas
-
-"""
 
 class CTDataset(Dataset):
+    """Create simulated CT samples from MNIST or FashionMNIST images.
 
+    The class loads the selected torchvision split, places each image on a
+    padded phantom canvas, simulates its sinogram, and returns the measurement
+    together with labels and ground-truth image/location metadata.
+    """
+    
     def __init__(self, training, testing, A, dimension=(50, 50), num_angles=60, sigma = 0.1, i_0 = 10**5, constant = 10**2, noisy_images=False,
                 sigma_image=0.1, sirt_images = False, sirt_iterations = 30, sirt_alpha = 1/(53.595951080322266)**2,cut = False,  seed = 29072000, max_len = None,  device="cuda", dataset_name="mnist"):
-        """
-        Initialize the MNIST CT dataset.
-
+        """Initialize the image source and CT simulation settings.
+        
         Parameters
         ----------
         training : bool
-            If True, use the MNIST training split.
+            Select the source dataset's training split.
         testing : bool
-            If True, use the MNIST test split.
-            Exactly one of (training, testing) must be True.
-
+            Select the source dataset's test split. Exactly one of training and
+            testing must be True.
         A : tomosipo.Operator
-            Tomosipo forward operator implementing the CT projection
-            process, mapping images to sinograms. The corresponding
-            adjoint operator is obtained using A.T.
-
-        dimension : tuple[int, int], optional
-            Spatial dimensions (H, W) of the padded phantom image.
-            MNIST images are embedded into a zero-filled canvas of
-            this size. Default is (50, 50).
-
-        num_angles : int, optional
-            Number of projection angles used to construct the CT
-            geometry. This value is used when computing the SIRT
-            normalization matrices. Default is 60.
-
-        sigma : float, optional
-            Standard deviation of the additive Gaussian noise applied
-            to the sinogram after simulating Poisson photon-counting
-            noise. Default is 0.1.
-
-        i_0 : float, optional
-            Incident photon count used in the Poisson noise model.
-            Higher values correspond to lower relative photon-counting
-            noise. Default is 10**5.
-
-        constant : float, optional
-            Additional constant parameter stored by the dataset.
-            Default is 10**2.
-
-        noisy_images : bool, optional
-            If True, generate noisy versions of the original 28x28
-            MNIST images by adding Gaussian noise. Default is False.
-
-        sigma_image : float or tuple/list of float, optional
-            Standard deviation of the Gaussian noise added to the
-            original MNIST images when noisy_images=True.
-            If a single value is provided, it is used for every image.
-            If a tuple or list is provided, the intended behaviour is
-            to sample a noise level from the specified range.
-            Default is 0.1.
-
-        sirt_images : bool, optional
-            If True, compute and return SIRT reconstructions from the
-            noisy sinograms. Default is False.
-
-        sirt_iterations : int or list of int, optional
-            Number of SIRT iterations to perform.
-            If an integer is provided, return a reconstruction after
-            that number of iterations.
-            If a list is provided, return reconstructions after each
-            specified iteration count. All iteration counts must be
-            positive integers. Default is 30.
-
-        sirt_alpha : float, optional
-            Relaxation parameter used by the SIRT reconstruction
-            algorithm. Default is 1/(53.595951080322266)**2.
-
-        cut : bool, optional
-            If False, place each MNIST image entirely inside the
-            padded canvas.
-            If True, allow the image to extend beyond the canvas
-            boundaries, so that part of the image may be cropped.
-            Default is False.
-
-        seed : int, optional
-            Base random seed used to generate reproducible random
-            translations and noise. The random generator for each
-            sample is initialized using seed + idx. Default is 29072000.
-
-        max_len : int or None, optional
-            Maximum number of samples in the dataset. If None, use
-            the full length of the selected MNIST split. Default is None.
-
-        device : str or torch.device, optional
-            Device on which image tensors and reconstruction-related
-            computations are performed, such as "cuda" or "cpu".
-            Default is "cuda".
-        """
+            Forward projection operator for the configured CT geometry.
+        dimension : tuple[int, int]
+            Height and width of the padded phantom canvas.
+        num_angles : int
+            Number of projection angles used when computing SIRT normalization.
+        sigma : float
+            Standard deviation of additive Gaussian sinogram noise.
+        i_0 : float
+            Incident photon count for the Poisson noise model.
+        constant : float
+            Retained legacy parameter; currently stored but not used in sample
+            generation.
+        noisy_images : bool
+            Add a Gaussian-corrupted version of the source image to each sample.
+        sigma_image : float or tuple[float, float]
+            Fixed image-noise level or the bounds for sampling one.
+        sirt_images : bool
+            Compute SIRT reconstructions for each sample.
+        sirt_iterations : int, list[int], or tuple[int, int]
+            Number of SIRT steps, steps to save, or an inclusive range from which
+            intermediate steps are selected.
+        sirt_alpha : float
+            SIRT relaxation parameter.
+        cut : bool
+            Allow the source image to extend beyond the canvas boundaries.
+        seed : int
+            Base seed added to the item index to seed its local generator for
+            placement and Gaussian detector noise. Poisson noise, optional source
+            image noise, and random SIRT iteration selection use global generators.
+        max_len : int or None
+            Optional cap on the number of source examples exposed by the dataset.
+        device : str or torch.device
+            Device used for source images and CT calculations.
+        dataset_name : {"mnist", "fashion_mnist"}
+            Select the source image dataset. Defaults to MNIST.
+        
+        Notes
+        -----
+        When both noisy_images and sirt_images are enabled, the noisy-image branch
+        returns first, so SIRT reconstructions are not computed for that sample."""
 
         self.training = training
         self.testing = testing
@@ -222,24 +177,17 @@ class CTDataset(Dataset):
 
     
     def __len__(self):
-        """
-        Returns the number of samples in the dataset.
-
-        If max_len is set, it caps the length to that value.
-        """
+        """Return the number of examples available from the selected source split.
+        
+        If max_len is set, the result is capped at the source dataset length."""
         if self.max_len is not None:
             return min(self.max_len, len(self.data))
         return len(self.data)
 
 
     def __repr__(self):
-        """
-        Returns a string summary of the dataset configuration.
-
-        Returns:
-            str: 
-                Dataset description.
-        """
+        """Return a short string describing the configured sample cap, split, sinogram
+        noise level, and photon count."""
 
         return (f"MnistDataset(num_samples={self.max_len}, "
                 f"Training={self.training}, "
@@ -248,17 +196,17 @@ class CTDataset(Dataset):
 
 
     def max_normalize(self, tensor):
-        """
-        Scales a tensor to the range [0, 1] using max normalization.
-
-        Args:
-            tensor (torch.Tensor): 
-                Input tensor.
-
-        Returns:
-            tuple: 
-                (normalized tensor, original max value)
-        """
+        """Scale a tensor by its maximum value.
+        
+        Parameters
+        ----------
+        tensor : torch.Tensor
+            Input tensor.
+        
+        Returns
+        -------
+        tuple[torch.Tensor, torch.Tensor]
+            The normalized tensor and the maximum value used for scaling."""
         # calculatin max from tensor
         max_val = tensor.max()
 
@@ -269,40 +217,40 @@ class CTDataset(Dataset):
 
 
     def max_denormalize(self, norm_tensor, max_val):
-        """
-        Reverses max normalization to restore original scale.
-
-        Args:
-            norm_tensor (torch.Tensor): 
-                Normalized tensor.
-            max_val (float): 
-                Max value used in normalization.
-
-        Returns:
-            torch.Tensor: 
-                Restored tensor.
-        """
+        """Restore a tensor to the scale recorded before max_normalize.
+        
+        Parameters
+        ----------
+        norm_tensor : torch.Tensor
+            Tensor in normalized scale.
+        max_val : torch.Tensor
+            Maximum value returned by max_normalize.
+        
+        Returns
+        -------
+        torch.Tensor
+            Tensor multiplied by max_val."""
         return norm_tensor * max_val  
     
     
     def noise(self, sinogram, g):
-        """
-        Add realistic Poisson + Gaussian noise to a sinogram.
-
-        Parameters:
-            sinogram (torch.Tensor):
-                Clean input sinogram before noise.
-            idx (int):
-                Index of the sample, used to derive a reproducible seed.
-
-        Returns:
-            torch.Tensor:
-                Noisy sinogram tensor with the same shape as the input.
-
-        Notes:
-            - Poisson noise simulates X-ray photon counting statistics.
-            - Gaussian noise models additional detector/system imperfections.
-        """
+        """Simulate Poisson photon-counting and Gaussian detector noise.
+        
+        The sinogram is max-normalized, converted to photon counts with a Poisson
+        draw, transformed back to the log domain, perturbed with Gaussian noise,
+        rescaled, and clamped to non-negative values.
+        
+        Parameters
+        ----------
+        sinogram : torch.Tensor
+            Clean sinogram produced by the forward operator.
+        g : torch.Generator
+            Per-item generator used for the Gaussian detector-noise draw.
+        
+        Returns
+        -------
+        torch.Tensor
+            Noisy sinogram with the same shape as the input."""
         # Nomalised sinogram between [0,1] to add noise
         norm_sino,  max_val =  self.max_normalize(sinogram)
 
@@ -331,22 +279,24 @@ class CTDataset(Dataset):
         return noisy_sinogram
     
     def padding_and_translation(self,img, g):
-        """
-        Embed a FashionMNIST digit into a larger zero-padded canvas with translation.
-
-        Parameters:
-            img (torch.Tensor):
-                FashionMNIST image tensor of shape (1, h, w).
-            idx (int):
-                Sample index, used to generate a reproducible translation.
-
-        Returns:
-            tuple:
-                center (tuple[int, int]):
-                    (x_center, y_center) of the digit in the canvas.
-                im_prim (torch.Tensor):
-                    Padded image tensor of shape (1, H, W) with the digit placed.
-        """
+        """Place a source image on the padded phantom canvas.
+        
+        When cut is False, the full source image is placed inside the canvas. When
+        cut is True, it may extend beyond the canvas edges and be clipped by tensor
+        slicing.
+        
+        Parameters
+        ----------
+        img : torch.Tensor
+            Source image with shape (1, h, w).
+        g : torch.Generator
+            Per-item generator used to choose the placement.
+        
+        Returns
+        -------
+        tuple[tuple[int, int], torch.Tensor]
+            The centre as (row, column), followed by the padded image with shape
+            (1, H, W)."""
         #original image dimension
         _, h, w = img.shape
 
@@ -381,24 +331,25 @@ class CTDataset(Dataset):
         return center,im_prim
     
     def __getitem__(self, idx):
-        """
-        Retrieve a single sample from the dataset.
-
-        Parameters:
-            idx (int):
-                Index of the sample to retrieve.
-
-        Returns:
-            tuple:
-                noisy_sino (torch.Tensor):
-                    Noisy sinogram corresponding to the padded phantom.
-                im_prim (torch.Tensor):
-                    Ground-truth padded image (phantom) of shape (1, H, W).
-                label (int):
-                    Original FashionMNIST class label (digit identity).
-                center (tuple[int, int]):
-                    Center coordinates of the digit in the padded canvas.
-        """
+        """Generate one phantom and its simulated CT measurement.
+        
+        The source image is placed at a seed-controlled location, projected, and
+        corrupted with the configured sinogram noise. The returned dictionary always
+        contains mnist_image, ground_truth_small, noisy_sinogram, ground_truth_image,
+        label, and centre. Optional keys depend on noisy_images and sirt_images.
+        
+        Parameters
+        ----------
+        idx : int
+            Index of the source image. It is added to the dataset seed for the local
+            placement and Gaussian-noise generator.
+        
+        Returns
+        -------
+        dict[str, object]
+            When noisy_images is enabled, noisy_ground_truth_image and sigma are
+            returned. Otherwise, when sirt_images is enabled, the sample also
+            contains sirt_reconstructions and iteration_normalized."""
         sigma = 0.0
         iteration_normalized = None
 
@@ -515,12 +466,18 @@ class CTDataset(Dataset):
 
 
 class MnistDataset(CTDataset):
+    """Compatibility wrapper that always selects the MNIST source dataset."""
+
     def __init__(self, *args, **kwargs):
+        """Initialize CTDataset with dataset_name fixed to "mnist"."""
         kwargs["dataset_name"] = "mnist"
         super().__init__(*args, **kwargs)
 
 
 class FashionMnistDataset(CTDataset):
+    """Compatibility wrapper that always selects FashionMNIST."""
+
     def __init__(self, *args, **kwargs):
+        """Initialize CTDataset with dataset_name fixed to "fashion_mnist"."""
         kwargs["dataset_name"] = "fashion_mnist"
         super().__init__(*args, **kwargs)

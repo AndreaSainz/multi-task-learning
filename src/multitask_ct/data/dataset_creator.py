@@ -1,8 +1,31 @@
+"""Utilities for saving and reloading SIRT-generated training samples.
+
+The saved format stores selected reconstructions, their labels, and the
+normalized iteration values associated with each reconstruction.
+"""
+
 import torch
 from tqdm import tqdm
 from torch.utils.data import Dataset
 
 def save_sirt_dataset(dataloader, save_path):
+    """Save SIRT reconstructions, labels, and iteration metadata from a loader.
+    
+    Each input batch must contain sirt_reconstructions, label, and
+    iteration_normalized. Images and labels are moved to CPU and grouped per
+    source sample before the dataset dictionary is saved.
+    
+    Parameters
+    ----------
+    dataloader : iterable
+        Loader yielding batches with SIRT output enabled.
+    save_path : str or pathlib.Path
+        Destination file for the serialized dataset.
+    
+    Returns
+    -------
+    None
+        Writes a dictionary with images, labels, and iterations to save_path."""
     all_images = []
     all_iterations = []
     all_labels = []
@@ -43,8 +66,24 @@ def save_sirt_dataset(dataloader, save_path):
 
 
 class SIRTDataset(Dataset):
+    """Load saved SIRT reconstructions for standard or noise-aware training.
+
+    In standard mode, each sample contributes its final saved reconstruction.
+    In noise-aware mode, each saved reconstruction becomes an item paired
+    with its source label and normalized iteration value.
+    """
 
     def __init__(self, dataset_path, noise_aware=False):
+        """Load the serialized images, labels, and iteration metadata.
+
+        Parameters
+        ----------
+        dataset_path : str or pathlib.Path
+            File written by save_sirt_dataset.
+        noise_aware : bool
+            Flatten each sample's reconstruction list into separate items
+            when True; otherwise retain only the last reconstruction.
+        """
 
         data = torch.load(dataset_path, map_location="cpu", weights_only=False)
 
@@ -81,9 +120,25 @@ class SIRTDataset(Dataset):
             self.iterations = all_iterations
 
     def __len__(self):
+        """Return the number of items after applying noise_aware."""
         return len(self.labels)
 
     def __getitem__(self, idx):
+        """Return one SIRT reconstruction and its label.
+        
+        The image is converted to float and a singleton channel dimension is
+        removed. Noise-aware items also include iteration_normalized.
+        
+        Parameters
+        ----------
+        idx : int
+            Index of the saved item.
+        
+        Returns
+        -------
+        dict[str, torch.Tensor or float]
+            A mapping with sirt_reconstructions and label, plus
+            iteration_normalized when noise_aware is enabled."""
 
         image = self.images[idx].float()
 

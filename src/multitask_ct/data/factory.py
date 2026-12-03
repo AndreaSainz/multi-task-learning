@@ -3,7 +3,20 @@ from multitask_ct.data.data_loader import CTDataset
 
 
 def create_ct_dataset(operator, config: DatasetConfig) -> CTDataset:
-    """Build an MNIST or FashionMNIST CT dataset from a config."""
+    """Construct CTDataset from an operator and DatasetConfig.
+    
+    Parameters
+    ----------
+    operator : tomosipo.Operator
+        Forward operator used to simulate the sinogram. CTDataset also obtains
+        the corresponding transpose operator from it.
+    config : DatasetConfig
+        Image source, split, phantom, noise, SIRT, and device settings.
+    
+    Returns
+    -------
+    CTDataset
+        Dataset that returns simulated CT samples for the selected configuration."""
     return CTDataset(
         training=config.split == "train",
         testing=config.split == "test",
