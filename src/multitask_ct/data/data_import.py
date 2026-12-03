@@ -11,8 +11,9 @@ from collections import Counter
 from sklearn.model_selection import train_test_split
 from torch.utils.data import Subset
 from torch.utils.data import DataLoader, random_split
-from multitask_ct.data.config import DatasetConfig
+from multitask_ct.data.config import DatasetConfig, LoaderConfig
 from multitask_ct.data.factory import create_ct_dataset
+from multitask_ct.data.loading import create_data_loaders
 import gc
 
 def import_data(training, validation, length_train, length_validation, A, num_angles, sigma_data, i_0, H, W, noisy_images,
@@ -81,7 +82,6 @@ def import_data(training, validation, length_train, length_validation, A, num_an
     examples are selected from the remainder after selecting the main subset."""
 
 
-    # Import data with curstom dataloader 
     dataset_config = DatasetConfig(
         dataset_name=dataset_name,
         split="train" if training else "test",
@@ -95,65 +95,12 @@ def import_data(training, validation, length_train, length_validation, A, num_an
         sirt_iterations=sirt_iterations,
         sirt_alpha=sirt_alpha,
         seed=seed,
-        device=str(device))
-
-    data = create_ct_dataset(A, dataset_config)
-
-    # get the labels from FashionMNIST dataset directly
-    labels = np.array(data.data.targets)
-
-    # Suflling and splitting for reproducibility
-    g_split = torch.Generator()
-    g_split.manual_seed(seed)
-
-
-    # stratified split (same numer of digits in samples)
-    train_idx, val_idx = train_test_split(
-        np.arange(len(data)),
-        train_size=length_train,
-        stratify=labels,
-        random_state=seed
+        device=str(device),
     )
 
-    train_data = Subset(data, train_idx)
+    dataset = create_ct_dataset(A, dataset_config)
 
-    # create pytorch dataloader
-    train_dataloader = DataLoader(
-        train_data,
-        batch_size=batch_size,
-        shuffle=True,
-        generator=g_split)
-    
-    #Check if the dataset is balanced
-    labels_bal = torch.tensor(labels[train_idx]) #labels of the trainign dataset
-    counts = torch.bincount(labels_bal, minlength=10)
+    loader_config = LoaderConfig( batch_size=batch_size, sample_count=length_train, validation_count=(
+            length_validation if training and validation else 0 ), seed=seed)
 
-    if accelerator.is_main_process:
-        logger.info("Balanced training dataset label counts:")
-        for d in range(10):
-            logger.info(f"Digit {d}: {counts[d].item()}")
-
-
-    # In case we need training and validation dataset
-    if training and validation:
-        data_new = Subset(data, val_idx)
-        val_idx_selected, _ = train_test_split(
-            np.arange(len(data_new)),
-            train_size=length_validation,
-            stratify=labels[val_idx],
-            random_state=seed)
-
-        val_data = Subset(data_new, val_idx_selected)
-
-        # create pytorch dataloader
-        val_dataloader = DataLoader(
-            val_data,
-            batch_size=batch_size,
-            shuffle=False)
-        
-        del data, data_new, val_data, train_data
-        return train_dataloader, val_dataloader
-
-    del data, train_data
-
-    return train_dataloader
+    return create_data_loaders( dataset, loader_config, logger=logger, is_main_process=accelerator.is_main_process)

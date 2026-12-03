@@ -62,3 +62,32 @@ class DatasetConfig:
     sirt_images: bool = False
     sirt_iterations: int | list[int] | tuple[int, int] = 30
     sirt_alpha: float = 1 / (53.595951080322266) ** 2
+
+
+@dataclass(frozen=True)
+class LoaderConfig:
+    """Settings for selecting samples and building PyTorch DataLoaders.
+
+    Attributes
+    ----------
+    batch_size : int
+        Number of samples per batch.
+    sample_count : int or None
+        Number of examples selected for the main loader. None uses the full
+        dataset or, when validation is requested, the remainder after validation.
+    validation_count : int
+        Number of examples selected for validation from a training dataset.
+    seed : int
+        Seed used for stratified selection and loader shuffling.
+    num_workers : int
+        Number of worker processes used by each DataLoader.
+    shuffle : bool
+        Whether to shuffle the main loader.
+    """
+
+    batch_size: int = 1
+    sample_count: int | None = None
+    validation_count: int = 0
+    seed: int = 29072000
+    num_workers: int = 0
+    shuffle: bool = True
