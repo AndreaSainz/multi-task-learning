@@ -21,6 +21,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import optuna
 import pandas as pd
+from PIL import Image
 
 torch.backends.cudnn.enabled = False
 seed = 29072000
@@ -46,7 +47,7 @@ num_angles = 60 #30
 angle_range = [0, np.pi]
 i_0 = 10**5
 sigma_data = 0.3
-
+alpha = 10**3/(40.08146667480469)**2
 
 
 
@@ -115,7 +116,12 @@ M , D = normalization_matrices(A, A.T, 1, H, W, num_angles, device, num_extra_di
 zeta_scale = 0.09295959900229107
 sigma_scale = 0.08684175776720753
 
-def DPS(y, digit_class, I, batch_id): #, zeta_scale, sigma_scale):
+def DPS(y, digit_class, T, I, zeta_scale, sigma_scale, A_torch, AT_torch, D, M, batch_id): 
+
+    # this line assure that if you want to iterate less tha the diffusion number of steps you take the correct iterations
+    iters = np.unique(np.linspace(0, T-1, I).astype(int))
+    
+
     #hyperparameters
     zeta_schedule = torch.linspace(0.0, zeta_scale, I)
     sigma_schedule = torch.linspace(0.0, sigma_scale, I)
@@ -127,7 +133,7 @@ def DPS(y, digit_class, I, batch_id): #, zeta_scale, sigma_scale):
     x = torch.randn((B, 1, 28, 28), device=device)
 
     #DPS 
-    for i in reversed(range(0, I)):
+    for i in reversed(iters):
 
         if i > 0:
             alpha_bar_prev = alphabar_t[i - 1]
@@ -205,7 +211,15 @@ for batch_id, batch in enumerate(train_dataloader):
     input_data = batch["noisy_sinogram"].to(device)
     labels = batch["label"].to(device)
 
-    x = DPS(input_data, labels, I, batch_id)
+
+    x_sirt = torch.zeros(batch_size, 1, H, W, device=device)
+    
+
+    for i in range(30):
+        x_sirt, _ = sirt_method(A_torch, AT_torch, x_sirt, input_data, D, M, alpha)
+    
+
+    x = DPS(input_data, labels,  T, I, zeta_scale, sigma_scale, A_torch, AT_torch, D, M, batch_id)
 
     # Save batch true_images as a grid
     B = len(x)
@@ -241,29 +255,77 @@ for batch_id, batch in enumerate(train_dataloader):
     fig.savefig(os.path.join( results_dir, f"true_images_batch_{batch_id}.png"),dpi=200,bbox_inches="tight",pad_inches=0.05)
 
     plt.close(fig)
+
+
+
+    fig = plt.figure(figsize=(ncols * 1.5 + 0.4, nrows * 1.5),constrained_layout=True)
+
+    gs = fig.add_gridspec( nrows, ncols + 1, width_ratios=[1] * ncols + [0.04])
+
+    # Create image axes
+    axes = [ fig.add_subplot(gs[r, c]) for r in range(nrows) for c in range(ncols)]
+
+    # Common colorbar axis
+    cax = fig.add_subplot(gs[:, -1])
+
+    # Plot images
+    for j in range(B):
+        img = x_sirt[j].detach().cpu().squeeze().numpy()
+
+        im = axes[j].imshow(img,cmap="gray",vmin=0,vmax=1,interpolation="nearest")
+
+        axes[j].axis("off")
+
+    # Hide unused axes
+    for j in range(B, len(axes)):
+        axes[j].axis("off")
+
+    # Shared colorbar
+    fig.colorbar(im, cax=cax)
+
+    fig.savefig(os.path.join( results_dir, f"sirts_batch_{batch_id}.png"),dpi=200,bbox_inches="tight",pad_inches=0.05)
+
+    plt.close(fig)
     
 
-    # if accelerator.is_main_process and batch_id<2: 
-    #     for b in range(B):
-    #         recon = x[b].detach().cpu()
-    #         img_true = ground_truth_1[b].detach().cpu()
+    if batch_id<2: 
+        for b in range(B):
+            recon = x[b].detach().cpu()
+
+            torch.save(
+            recon,
+            os.path.join(
+                results_dir,
+                f"DPS_{b}_batch_{batch_id}.pt"
+                )
+            )
             
-    #         # Save reconstruction as image
-    #         fig, ax = plt.subplots(1, 2, figsize=(15, 5))
-    #         im0 = ax[0].imshow(recon.squeeze().numpy(), cmap="gray", vmin=0, vmax=1)
-    #         ax[0].set_title("recon DPS")
-    #         ax[0].axis("off")
+            
+            # Save reconstruction as image
+            fig, ax = plt.subplots(1, 1, figsize=(15, 5))
+            im0 = ax.imshow(recon.squeeze().numpy(), cmap="gray", vmin=0, vmax=1)
+            ax.axis("off")
 
-    #         im1 = ax[1].imshow(img_true.squeeze().numpy(), cmap="gray", vmin=0, vmax=1)
-    #         ax[1].set_title("Ground Truth")
-    #         ax[1].axis("off")
+            plt.savefig(os.path.join(results_dir, f"reconstruction_DPS_{b}_batch_{batch_id}.png"), bbox_inches="tight",pad_inches=0)
+            plt.close()
 
-    #         # Shared colorbar
-    #         fig.colorbar(im0, ax=ax, fraction=0.046, pad=0.04)
+            recon = x_sirt[b].detach().cpu()
 
-    
-    #         plt.savefig(os.path.join(results_dir, f"reconstruction_DPS_{b}.png"),bbox_inches="tight",pad_inches=0)
-    #         plt.close()
+            torch.save(
+            recon,
+            os.path.join(
+                results_dir,
+                f"SIRT_{b}_batch_{batch_id}.pt"
+                )
+            )
+            
+            # Save reconstruction as image
+            fig, ax = plt.subplots(1, 1, figsize=(15, 5))
+            im0 = ax.imshow(recon.squeeze().numpy(), cmap="gray", vmin=0, vmax=1)
+            ax.axis("off")
+
+            plt.savefig(os.path.join(results_dir, f"SIRT_{b}_batch_{batch_id}.png"), bbox_inches="tight",pad_inches=0)
+            plt.close()
 
     #         # Metrics
     #         mse = compute_mse(recon, img_true)
