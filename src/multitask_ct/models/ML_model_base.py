@@ -3,8 +3,8 @@ import torch
 from torch.nn import CrossEntropyLoss, Module, SmoothL1Loss
 from torch.optim import SGD, Adam, AdamW
 from torch.optim.lr_scheduler import ReduceLROnPlateau
-from code.dataloader.data_loader import MnistDataset
-from code.utils.metrics import update_confusion_matrix, metrics_from_confusion_matrix
+from multitask_ct.data.data_loader import MnistDataset
+from multitask_ct.utils.metrics import update_confusion_matrix, metrics_from_confusion_matrix
 from torch.utils.data import DataLoader, random_split
 import torch.nn.functional as F
 from tqdm import tqdm

@@ -8,10 +8,10 @@ import torch.nn as nn
 import torch
 import torch.nn.functional as F
 from tomosipo.torch_support import to_autograd
-from code.dataloader.data_import import import_data
-from code.dataloader.dataset_creator import save_sirt_dataset
-from code.utils.logger import setup_logger
-from code.ct_recon.operators import ct_operator
+from multitask_ct.data.data_import import import_data
+from multitask_ct.data.dataset_creator import save_sirt_dataset
+from multitask_ct.utils.logger import setup_logger
+from multitask_ct.ct.operators import ct_operator
 from accelerate import Accelerator
 from pathlib import Path
 

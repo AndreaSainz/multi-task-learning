@@ -5,12 +5,12 @@ from tomosipo.torch_support import to_autograd
 import numpy as np
 import tomosipo as ts
 from torch.utils.data import DataLoader, random_split
-from code.dataloader.data_import import import_data
-from code.ct_recon.operators import ct_operator
-from code.ct_recon.SIRT import normalization_matrices, sirt_method
-from code.utils.image_cropping import extract_crops, insert_crop
-from code.utils.plots import images_plots, psnr_plots, ssim_plots
-from code.utils.logger import setup_logger
+from multitask_ct.data.data_import import import_data
+from multitask_ct.ct.operators import ct_operator
+from multitask_ct.ct.SIRT import normalization_matrices, sirt_method
+from multitask_ct.utils.image_cropping import extract_crops, insert_crop
+from multitask_ct.utils.plots import images_plots, psnr_plots, ssim_plots
+from multitask_ct.utils.logger import setup_logger
 import matplotlib
 import logging
 matplotlib.use("Agg")

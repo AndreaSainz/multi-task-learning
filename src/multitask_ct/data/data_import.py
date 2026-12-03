@@ -1,4 +1,4 @@
-from code.dataloader.data_loader import FashionMnistDataset
+from multitask_ct.data.data_loader import FashionMnistDataset
 import numpy as np
 import torch
 from collections import Counter

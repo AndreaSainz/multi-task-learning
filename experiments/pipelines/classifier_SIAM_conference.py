@@ -9,14 +9,14 @@ import numpy as np
 import tomosipo as ts
 from PIL import Image
 from torch.utils.data import Dataset,DataLoader, random_split
-from code.dataloader.data_import import import_data
-from code.ct_recon.operators import ct_operator
-from code.ct_recon.SIRT import normalization_matrices, sirt_method
-from code.models.classifier import CNNClassifier
-from code.utils.image_cropping import extract_crops, insert_crop
-from code.dataloader.data_loader import FashionMnistDataset
-from code.utils.plots import images_plots, psnr_plots, ssim_plots, save_confusion_matrix
-from code.utils.logger import setup_logger
+from multitask_ct.data.data_import import import_data
+from multitask_ct.ct.operators import ct_operator
+from multitask_ct.ct.SIRT import normalization_matrices, sirt_method
+from multitask_ct.models.classifier import CNNClassifier
+from multitask_ct.utils.image_cropping import extract_crops, insert_crop
+from multitask_ct.data.data_loader import FashionMnistDataset
+from multitask_ct.utils.plots import images_plots, psnr_plots, ssim_plots, save_confusion_matrix
+from multitask_ct.utils.logger import setup_logger
 import matplotlib
 import logging
 from sklearn.metrics import confusion_matrix

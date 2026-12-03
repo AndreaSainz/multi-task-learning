@@ -9,14 +9,14 @@ import torch
 import torch.nn.functional as F
 from tomosipo.torch_support import to_autograd
 from torch.utils.data import DataLoader, random_split
-from code.dataloader.data_import import import_data
+from multitask_ct.data.data_import import import_data
 from torchvision import datasets, transforms
-from code.models.classifier import CNNClassifier
-from code.utils.logger import setup_logger
-from code.ct_recon.operators import ct_operator
-from code.ct_recon.SIRT import normalization_matrices, sirt_method
-from code.dataloader.dataset_creator import SIRTDataset
-from code.utils.image_cropping import extract_crops, insert_crop
+from multitask_ct.models.classifier import CNNClassifier
+from multitask_ct.utils.logger import setup_logger
+from multitask_ct.ct.operators import ct_operator
+from multitask_ct.ct.SIRT import normalization_matrices, sirt_method
+from multitask_ct.data.dataset_creator import SIRTDataset
+from multitask_ct.utils.image_cropping import extract_crops, insert_crop
 from accelerate import Accelerator
 from pathlib import Path
 import matplotlib

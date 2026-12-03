@@ -1,4 +1,4 @@
-from code.models.SVM import TorchRbfSVM
+from multitask_ct.models.SVM import TorchRbfSVM
 from sklearn.svm import SVC
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import confusion_matrix

@@ -5,8 +5,8 @@ from pytorch_msssim import ssim
 from torch.nn import MSELoss, CrossEntropyLoss, Module
 from torch.optim import SGD, Adam, AdamW
 from torch.optim.lr_scheduler import ReduceLROnPlateau
-from code.dataloader.data_loader import MnistDataset
-from code.utils.metrics import compute_psnr_results, compute_ssim, compute_mse, update_confusion_matrix, metrics_from_confusion_matrix
+from multitask_ct.data.data_loader import MnistDataset
+from multitask_ct.utils.metrics import compute_psnr_results, compute_ssim, compute_mse, update_confusion_matrix, metrics_from_confusion_matrix
 from torch.utils.data import DataLoader, random_split
 from tqdm import tqdm
 import logging
