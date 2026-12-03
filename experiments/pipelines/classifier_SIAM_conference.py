@@ -11,7 +11,7 @@ from PIL import Image
 from torch.utils.data import Dataset,DataLoader, random_split
 from multitask_ct.data.data_import import import_data
 from multitask_ct.ct.operators import ct_operator
-from multitask_ct.ct.SIRT import normalization_matrices, sirt_method
+from multitask_ct.ct.sirt import normalization_matrices, sirt_method
 from multitask_ct.models.classifier import CNNClassifier
 from multitask_ct.utils.image_cropping import extract_crops, insert_crop
 from multitask_ct.data.data_loader import FashionMnistDataset

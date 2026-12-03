@@ -14,7 +14,7 @@ from multitask_ct.ct.operators import ct_operator
 from multitask_ct.utils.logger import setup_logger
 from multitask_ct.data.data_import import import_data
 from multitask_ct.models.score_unet import ContextUnet, ddpm_schedules
-from multitask_ct.ct.SIRT import normalization_matrices, sirt_method
+from multitask_ct.ct.sirt import normalization_matrices, sirt_method
 from multitask_ct.utils.metrics import compute_psnr_results, compute_ssim, compute_mse, update_confusion_matrix, metrics_from_confusion_matrix
 import matplotlib
 matplotlib.use("Agg")

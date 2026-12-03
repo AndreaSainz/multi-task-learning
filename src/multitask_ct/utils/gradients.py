@@ -7,7 +7,7 @@ import matplotlib
 matplotlib.use("Agg")
 import os
 import matplotlib.pyplot as plt
-from multitask_ct.ct.SIRT import sirt_step
+from multitask_ct.ct.sirt import sirt_step
 from multitask_ct.utils.image_cropping import extract_crops, insert_crop_grad_in_image
 
 
@@ -115,12 +115,10 @@ def cdm_grad(crop_x, digit, t, t_input, context_mask, fixed_noise, sqrtab, sqrtm
     else:
         digit_class = digit.long()
 
-    x_t = (
-        sqrtab[t].view(B, 1, 1, 1) * crop_x
-        + sqrtmab[t].view(B, 1, 1, 1) * fixed_noise
-    )
+    x_t = (sqrtab[t].view(B, 1, 1, 1) * crop_x + sqrtmab[t].view(B, 1, 1, 1) * fixed_noise)
+
     with torch.no_grad():
-        eps_hat = score_model(crop_x, digit_class, t_input, context_mask)
+        eps_hat = score_model(x_t, digit_class, t_input, context_mask)
     score = - eps_hat / sqrtmab[t].view(B, 1, 1, 1)
 
     grad_crop = - score

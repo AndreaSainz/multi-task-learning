@@ -13,7 +13,7 @@ from multitask_ct.utils.image_cropping import extract_crops, insert_crop_grad_in
 from multitask_ct.utils.plots import images_plots, psnr_plots, ssim_plots
 from multitask_ct.utils.logger import setup_logger
 from multitask_ct.models.normalizing_flow import normalizing_flow_model
-from multitask_ct.ct.SIRT import sirt_step
+from multitask_ct.ct.sirt import sirt_step
 from multitask_ct.ct.operators import ct_operator
 import matplotlib
 matplotlib.use("Agg")

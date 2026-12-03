@@ -1,5 +1,5 @@
 from multitask_ct.data.data_loader import MnistDataset
-from multitask_ct.ct.SIRT import normalization_matrices, sirt_method
+from multitask_ct.ct.sirt import normalization_matrices, sirt_method
 import matplotlib.pyplot as plt
 import os
 import tomosipo as ts

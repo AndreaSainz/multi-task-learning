@@ -9,7 +9,7 @@ from torchvision.datasets import FashionMNIST, MNIST
 from torch.utils.data import Dataset
 from torchvision import transforms
 from tomosipo.torch_support import to_autograd
-from multitask_ct.ct.SIRT import normalization_matrices, sirt_method
+from multitask_ct.ct.sirt import normalization_matrices, sirt_method
 from multitask_ct.utils.image_cropping import extract_crops, insert_crop
 import numpy as np
 import tomosipo as ts

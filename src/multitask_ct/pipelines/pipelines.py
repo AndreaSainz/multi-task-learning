@@ -4,7 +4,7 @@ import numpy as np
 from multitask_ct.utils.gradients import update_case
 from multitask_ct.utils.image_cropping import extract_crops
 from multitask_ct.utils.metrics import compute_psnr_results, compute_ssim, compute_mse
-from multitask_ct.ct.SIRT import sirt_step
+from multitask_ct.ct.sirt import sirt_step
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt

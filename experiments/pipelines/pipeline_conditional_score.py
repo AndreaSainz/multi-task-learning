@@ -10,7 +10,7 @@ from multitask_ct.models.score_unet import ContextUnet, ddpm_schedules
 from multitask_ct.utils.metrics import compute_psnr_results, compute_ssim, compute_mse, update_confusion_matrix, metrics_from_confusion_matrix
 from multitask_ct.utils.gradients import update_case, score_centers_difussion_model
 from multitask_ct.utils.image_cropping import extract_crops, insert_crop_grad_in_image
-from multitask_ct.ct.SIRT import sirt_step
+from multitask_ct.ct.sirt import sirt_step
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt

@@ -14,7 +14,7 @@ from torchvision import datasets, transforms
 from multitask_ct.models.classifier import CNNClassifier
 from multitask_ct.utils.logger import setup_logger
 from multitask_ct.ct.operators import ct_operator
-from multitask_ct.ct.SIRT import normalization_matrices, sirt_method
+from multitask_ct.ct.sirt import normalization_matrices, sirt_method
 from multitask_ct.data.dataset_creator import SIRTDataset
 from multitask_ct.utils.image_cropping import extract_crops, insert_crop
 from accelerate import Accelerator
