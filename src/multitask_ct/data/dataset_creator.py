@@ -121,25 +121,25 @@ class SIRTDataset(Dataset):
             self.iterations = all_iterations
 
     def __len__(self):
-    """Return the number of training items after applying noise_aware."""
+        """Return the number of training items after applying noise_aware."""
         return len(self.labels)
 
     def __getitem__(self, idx):
-    """Return one SIRT reconstruction and its label.
-    
-    The image is converted to float and a singleton channel dimension is
-    removed. Noise-aware items also include iteration_normalized.
-    
-    Parameters
-    ----------
-    idx : int
-        Index of the saved item.
-    
-    Returns
-    -------
-    dict[str, torch.Tensor or float]
-        A mapping with sirt_reconstructions and label, plus
-        iteration_normalized when noise_aware is enabled."""
+        """Return one SIRT reconstruction and its label.
+        
+        The image is converted to float and a singleton channel dimension is
+        removed. Noise-aware items also include iteration_normalized.
+        
+        Parameters
+        ----------
+        idx : int
+            Index of the saved item.
+        
+        Returns
+        -------
+        dict[str, torch.Tensor or float]
+            A mapping with sirt_reconstructions and label, plus
+            iteration_normalized when noise_aware is enabled."""
 
         image = self.images[idx].float()
 

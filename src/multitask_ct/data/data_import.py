@@ -6,7 +6,7 @@ keeps the experiment-facing import_data function while dataset configuration
 is being migrated.
 """
 
-from multitask_ct.data.data_loader import FashionMnistDataset
+from multitask_ct.data.data_loader import CTDataset
 import numpy as np
 import torch
 from collections import Counter
