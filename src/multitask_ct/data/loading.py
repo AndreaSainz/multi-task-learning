@@ -33,16 +33,10 @@ def _select_stratified(indices, labels, count, seed):
         return indices, np.array([], dtype=int)
 
     if count <= 0 or count > len(indices):
-        raise ValueError(
-            f"count must be between 1 and {len(indices)}; received {count}."
-        )
+        raise ValueError(f"count must be between 1 and {len(indices)}; received {count}.")
 
-    selected, remaining = train_test_split(
-        indices,
-        train_size=count,
-        stratify=labels[indices],
-        random_state=seed,
-    )
+    selected, remaining = train_test_split( indices, train_size=count, stratify=labels[indices], random_state=seed)
+
     return selected, remaining
 
 
@@ -122,9 +116,8 @@ def create_data_loaders( dataset, config: LoaderConfig, *, logger=None, is_main_
 
         return train_loader, validation_loader
 
-    selected_indices, _ = _select_stratified(
-        indices, labels, config.sample_count, config.seed
-    )
+    selected_indices, _ = _select_stratified(indices, labels, config.sample_count, config.seed)
+
     loader = DataLoader(
         Subset(dataset, selected_indices),
         batch_size=config.batch_size,

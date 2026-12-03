@@ -5,20 +5,15 @@ its legacy argument list into DatasetConfig, creates the dataset through
 create_ct_dataset, then samples reproducible stratified subsets.
 """
 
-import numpy as np
-import torch
-from collections import Counter
-from sklearn.model_selection import train_test_split
-from torch.utils.data import Subset
-from torch.utils.data import DataLoader, random_split
 from multitask_ct.data.config import DatasetConfig, LoaderConfig
 from multitask_ct.data.factory import create_ct_dataset
 from multitask_ct.data.loading import create_data_loaders
-import gc
+
 
 def import_data(training, validation, length_train, length_validation, A, num_angles, sigma_data, i_0, H, W, noisy_images,
                 sigma_image, sirt_images, sirt_iterations, sirt_alpha, batch_size, seed, 
-            logger, accelerator, device, dataset_name="mnist"):
+            logger=None, accelerator=None, device="cuda", dataset_name="mnist"):
+
     """Build a stratified loader from an MNIST-family CT dataset.
     
     The source image dataset and split are selected through DatasetConfig.
@@ -103,4 +98,5 @@ def import_data(training, validation, length_train, length_validation, A, num_an
     loader_config = LoaderConfig( batch_size=batch_size, sample_count=length_train, validation_count=(
             length_validation if training and validation else 0 ), seed=seed)
 
-    return create_data_loaders( dataset, loader_config, logger=logger, is_main_process=accelerator.is_main_process)
+    is_main_process = getattr(accelerator, "is_main_process", True)
+    return create_data_loaders(dataset, loader_config, logger=logger, is_main_process=is_main_process)
