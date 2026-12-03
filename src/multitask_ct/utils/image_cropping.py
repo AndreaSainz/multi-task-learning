@@ -42,10 +42,10 @@ def extract_crops(x, centre):
     if centres.ndim == 1:
         if centres.numel() != 2:
             raise ValueError("A single centre must contain (y, x) coordinates.")
-        centres = centres.unsqueeze(0).expand(batch_size, -1)
-    elif centres.shape != (batch_size, 2):
+        centres = centres.unsqueeze(0).expand(B, -1)
+    elif centres.shape != (B, 2):
         raise ValueError(
-            f"centre must have shape (2,) or ({batch_size}, 2); "
+            f"centre must have shape (2,) or ({B}, 2); "
             f"got {tuple(centres.shape)}.")
 
     crops = torch.zeros(B, C, 28, 28, device=x.device, dtype=x.dtype)
@@ -102,7 +102,26 @@ def insert_crop(x, crop, centre):
     the coordinates specified by centre.
     """
 
-    B, _, H, W = x.shape
+    B, C, H, W = x.shape
+
+    #checking centers are compatible
+    centres = torch.as_tensor(centre, device=x.device)
+    if centres.ndim == 1:
+        if centres.numel() != 2:
+            raise ValueError("A single centre must contain (y, x) coordinates.")
+        centres = centres.unsqueeze(0).expand(B, -1)
+    elif centres.shape != (B, 2):
+        raise ValueError(
+            f"centre must have shape (2,) or ({B}, 2); "
+            f"got {tuple(centres.shape)}.")
+
+
+    #checking crop is compatible with x
+    expected_crop_shape = (B, C, 28, 28)
+    if crop.shape != expected_crop_shape:
+        raise ValueError(
+            f"crop must have shape {expected_crop_shape}; "
+            f"got {tuple(crop.shape)}.")
 
     for b in range(B):
         cy = int(centre[b, 0].item())
@@ -116,7 +135,7 @@ def insert_crop(x, crop, centre):
                 f"boundaries {(H, W)}."
             )
 
-        x[b, :, top:bottom, left:right] = crop
+        x[b, :, top:bottom, left:right] = crop[b]
     
     return x
 
@@ -166,8 +185,28 @@ def insert_crop_grad_in_image(x, grad_crop, centre, scale_param, fill_mode="none
     the ratio between the norm of grad_crop and the norm of x before
     applying scale_param.
     """
-    B, _, H, W = x.shape
+    B, C, H, W = x.shape
     grad_F = torch.zeros_like(x)
+
+    #checking the centers are compatible
+    centres = torch.as_tensor(centre, device=x.device)
+    if centres.ndim == 1:
+        if centres.numel() != 2:
+            raise ValueError("A single centre must contain (y, x) coordinates.")
+        centres = centres.unsqueeze(0).expand(B, -1)
+    elif centres.shape != (B, 2):
+        raise ValueError(
+            f"centre must have shape (2,) or ({B}, 2); "
+            f"got {tuple(centres.shape)}.")
+
+    #checking grad_crop is compatible with x
+    expected_crop_shape = (B, C, 28, 28)
+    if grad_crop.shape != expected_crop_shape:
+        raise ValueError(
+            f"grad_crop must have shape {expected_crop_shape}; "
+            f"got {tuple(grad_crop.shape)}."
+        )
+
 
     if fill_mode == "scaled_x":
         x_scaled = x.clone()
@@ -175,8 +214,8 @@ def insert_crop_grad_in_image(x, grad_crop, centre, scale_param, fill_mode="none
         grad_F = scale_param * x_scaled * scale
 
     for b in range(B):
-        cy = int(centre[b, 0].item())
-        cx = int(centre[b, 1].item())
+        cy = int(centres[b, 0].item())
+        cx = int(centres[b, 1].item())
 
         top, bottom = cy - 14, cy + 14
         left, right = cx - 14, cx + 14
