@@ -1,3 +1,11 @@
+"""Create stratified data loaders for simulated CT image datasets.
+
+The loader wraps either MNIST or FashionMNIST images in CTDataset, selects
+reproducible stratified subsets, and returns PyTorch DataLoaders. This module
+keeps the experiment-facing import_data function while dataset configuration
+is being migrated.
+"""
+
 from multitask_ct.data.data_loader import FashionMnistDataset
 import numpy as np
 import torch
@@ -10,104 +18,71 @@ import gc
 def import_data(training, validation, length_train, length_validation, A, num_angles, sigma_data, i_0, H, W, noisy_images,
                 sigma_image, sirt_images, sirt_iterations, sirt_alpha, batch_size, seed, 
             logger, accelerator, device, dataset_name="mnist"):
-    """
-    Create stratified PyTorch DataLoaders for the FashionMNISTDataset CT dataset.
-
-    The function loads either the FashionMNIST training or test split depending on
-    training, and creates a stratified subset containing
-    length_train samples. The stratified split preserves the distribution
-    of the ten FashionMNIST digit classes.
-
-    If both training and validation are True, an additional
-    stratified subset of length_validation samples is selected from the
-    samples not used for training, and a second DataLoader is returned.
-
+    """Build a stratified loader from an MNIST-family CT dataset.
+    
+    The underlying image source is selected with dataset_name. The selected
+    dataset split is determined by training. When both training and validation
+    are enabled for the training split, validation samples are selected from the
+    unused portion of that split.
+    
     Parameters
     ----------
-        training : bool
-            Determines which FashionMNISTDataset split is used.
-
-            - True : use the FashionMNIST training split.
-            - False : use the FashionMNIST test split.
-
-            Therefore, when training=False, the returned DataLoader contains
-            test samples even though it is named train_dataloader.
-
-        validation : bool
-            Determines whether a validation subset is created.
-
-            - True : create and return both training and validation
-            DataLoaders. This is only applied when training=True.
-            - False : return only the main DataLoader.
-
-        length_train : int
-            Number of samples selected for the main training/test subset.
-
-            The samples are selected using a stratified split based on their
-            FashionMNIST digit labels.
-
-        length_validation : int
-            Number of samples selected for the validation subset when
-            training=True and validation=True.
-
-            Validation samples are selected from the portion of the dataset not
-            used for the main training subset, while preserving the class
-            distribution.
-
-        A : tomosipo.Operator
-            TomoSipo forward operator used by ``MnistDataset`` to generate the
-            CT sinograms.
-
-        num_angles : int
-            Number of projection angles used by the CT acquisition geometry.
-            The geometry itself is encoded in A.
-
-        sigma_data : float
-            Standard deviation of the additive Gaussian detector noise used in
-            the simulated sinograms.
-
-        i_0 : int or float
-            Incident photon count used for the Poisson noise model.
-
-        seed : int
-            Random seed used for reproducible dataset splitting and DataLoader
-            shuffling.
-
-        logger : logging.Logger
-            Logger used to report the number of samples belonging to each FashionMNIST
-            digit in the selected main subset.
-
-        device : str or torch.device
-            Device used by the FashionMNIST CT dataset to generate tensors, e.g.
-            "cuda", "cuda:0" or "cpu".
-
+    training : bool
+        Use the training image split when True; use the test split when False.
+    validation : bool
+        Return a validation loader as well as the main loader when training is
+        True. Ignored for the test split.
+    length_train : int
+        Number of samples selected for the main loader.
+    length_validation : int
+        Number of validation samples selected from the remaining training samples.
+    A : tomosipo.Operator
+        Forward CT operator used to simulate each sample's sinogram.
+    num_angles : int
+        Number of projection angles associated with A; used to build SIRT
+        normalization matrices in CTDataset.
+    sigma_data : float
+        Gaussian noise standard deviation used by the sinogram noise model.
+    i_0 : float
+        Incident photon count used by the Poisson noise model.
+    H, W : int
+        Height and width of the padded phantom canvas.
+    noisy_images : bool
+        Include Gaussian-corrupted source images in each dataset sample.
+    sigma_image : float or tuple[float, float]
+        Fixed image-noise standard deviation or the range from which it is drawn.
+    sirt_images : bool
+        Include SIRT reconstructions in each sample.
+    sirt_iterations : int, list[int], or tuple[int, int]
+        Iteration count, explicit iteration counts, or an inclusive range used
+        to select SIRT reconstructions.
+    sirt_alpha : float
+        Relaxation parameter for SIRT updates.
+    batch_size : int
+        Number of samples per batch.
+    seed : int
+        Seed for stratified sampling and loader shuffling.
+    logger : logging.Logger
+        Receives the selected training-subset class counts on the main process.
+    accelerator : accelerate.Accelerator
+        Used to restrict class-count logging to the main process.
+    device : str or torch.device
+        Device used by CTDataset to construct samples.
+    dataset_name : {"mnist", "fashion_mnist"}
+        Source image dataset. Defaults to MNIST.
+    
     Returns
     -------
-    train_dataloader : torch.utils.data.DataLoader
-        DataLoader containing the selected training samples when
-        training=True.
-
-        When training=False, this DataLoader instead contains the
-        selected samples from the FashionMNIST test split.
-
-    val_dataloader : torch.utils.data.DataLoader
-        DataLoader containing the validation samples. Returned only when
-        training=True and validation=True.
-
+    DataLoader or tuple[DataLoader, DataLoader]
+        The main loader, or (training_loader, validation_loader) when a
+        validation subset is requested from the training split.
+    
     Notes
     -----
-    The complete FashionMNIST split is loaded before selecting the required number
-    of samples. This ensures that the selected subset is stratified across
-    all ten digit classes instead of simply taking the first
-    length_train samples.
-
-    FashionMNIST labels are accessed directly from the underlying torchvision
-    dataset to avoid unnecessarily generating CT projections and noisy
-    sinograms when determining the class distribution.
-
-    The same seed produces reproducible dataset splits and DataLoader
-    shuffling.
-    """
+    The main subset is sampled with stratification over the ten source labels.
+    For training data, the validation subset is drawn from the remaining
+    training examples. When training is False, the returned main loader contains
+    test examples and validation is not created."""
 
 
     # Import data with curstom dataloader 
