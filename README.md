@@ -36,8 +36,13 @@ task estimates.
 
 ### How the synthetic phantom is made
 
-<!-- Save the image you mentioned as docs/images/phantom-generation.png -->
-![Diagram showing how a source image is placed on the CT phantom](docs/images/phantom-generation.png)
+<a href="docs/images/mnist-phantom-sinogram-example.png">
+  <img
+    src="docs/images/mnist-phantom-sinogram-example.png"
+    alt="One MNIST digit placed on a phantom and projected to generate a sinogram"
+    width="100%"
+  >
+</a>
 
 A source image is embedded in a larger canvas, and its centre and class label
 are recorded as ground-truth task values. The CT operator projects the resulting
@@ -45,8 +50,13 @@ phantom to produce the measurement used by the reconstruction pipeline.
 
 ### Experiment workflow
 
-<!-- Save the experiment diagram you mentioned as docs/images/experiment-overview.png -->
-![Diagram of the reconstruction and downstream-task experiment](docs/images/experiment-overview.png)
+<a href="docs/images/reconstruction-and-downstream-tasks.png">
+  <img
+    src="docs/images/reconstruction-and-downstream-tasks.png"
+    alt="CT reconstruction followed by digit classification and localisation"
+    width="100%"
+  >
+</a>
 
 The study considers two related settings:
 
