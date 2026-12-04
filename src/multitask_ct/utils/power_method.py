@@ -4,12 +4,9 @@ import numpy as np
 
 ####################################### Lipschitz constant of A ###################################################
 ### data
-seed = 29072000
-H = 28
-W = 28
-num_angles = 30
-i_0 = 10**5
-sigma_data = 0.1
+H = 100
+W = 100
+num_angles = 60
 
 # define CT geometry
 vg = ts.volume(shape=(1,H,W))                                 # Volume
@@ -71,49 +68,24 @@ def power_method(
 
 sigma = power_method(A)
 print(f"Lipschitz constant: {sigma}")
-#Lipschitz constant: 53.595951080322266
 
 
-# seed = 29072000
-# H = 28
-# W = 28
-# num_angles = 60
-# i_0 = 10**5
-# sigma_data = 0.5
-#Lipschitz constant: 40.08146667480469
 
 
-# seed = 29072000
-# H = 100
-# W = 100
-# num_angles = 60
-# i_0 = 10**5
-# sigma_data = 0.5 or 0.1
-#Lipschitz constant: 75.77664947509766
 
-
-# seed = 29072000
 # H = 100
 # W = 100
 # num_angles = 30
-# i_0 = 10**5
-# sigma_data = 0.5 or 0.1
-#Lipschitz constant: 53.595951080322266
+# angles = [0, pi]
+# geometry = paralel
+# Lipschitz constant: 53.595951080322266
 
 
-# seed = 29072000
-# H = 28
-# W = 28
-# num_angles = 30
-# i_0 = 10**5
-# sigma_data = 0.1
-#Lipschitz constant: 28.349531173706055
-
-
-# seed = 29072000
-# H = 28
-# W = 28
+# H = 100
+# W = 100
 # num_angles = 60
-# i_0 = 10**5
-# sigma_data = 0.1
-#Lipschitz constant: 40.08146667480469
+# angles = [0, pi]
+# geometry = paralel
+# Lipschitz constant: 75.77665710449219
+
+
