@@ -1,7 +1,3 @@
-# multi-task-learning
-
-[![Architecture diagram of andreasainz/multi-task-learning](https://gitdiagram.com/andreasainz/multi-task-learning/diagram.png)](https://gitdiagram.com/andreasainz/multi-task-learning?utm_source=readme&utm_medium=picture)
-
 # Multi-task CT inverse problems
 
 Research code for studying how image reconstruction and downstream tasks can
@@ -259,3 +255,9 @@ The code is intended to make the experiments understandable and reproducible.
 When adding an experiment, keep its scientific choices visible in the pipeline
 and move reusable operations into the package when they are shared by multiple
 experiments.
+
+
+
+# multi-task-learning
+
+[![Architecture diagram of andreasainz/multi-task-learning](https://gitdiagram.com/andreasainz/multi-task-learning/diagram.png)](https://gitdiagram.com/andreasainz/multi-task-learning?utm_source=readme&utm_medium=picture)
