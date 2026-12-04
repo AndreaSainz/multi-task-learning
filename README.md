@@ -30,6 +30,8 @@ The central question is whether information from these tasks can improve the
 reconstruction, and whether a better reconstruction can in turn improve the
 task estimates.
 
+## Experiment overview
+
 ### How the synthetic phantom is made
 
 <a href="docs/images/mnist-phantom-sinogram-example.png">
@@ -53,6 +55,7 @@ phantom to produce the measurement used by the reconstruction pipeline.
     width="100%"
   >
 </a>
+
 
 The study considers two related settings:
 

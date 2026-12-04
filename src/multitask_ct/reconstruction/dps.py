@@ -118,8 +118,9 @@ def dps_step( x_t, timestep, y, digit_class, *, score_model, context_mask, alpha
     x_prev = posterior_mean + sigma * noise
 
     # Reconstruction step (make sure the image looks similar to the data)
-    _ , data_consistency_update = sirt_method(A_torch, AT_torch, x_0, y, D, M, zeta)
-    x = x_1 + data_consistency_update
+    for k in iter_sirt:
+        _ , data_consistency_update = sirt_method(A_torch, AT_torch, x_0, y, D, M, zeta)
+        x_0 = x_1 + data_consistency_update
     
     return x_prev.detach(), x_0.detach()
 
