@@ -24,3 +24,8 @@ dependencies = [
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["multitask_ct*"]
+
+[project.optional-dependencies]
+test = [
+    "pytest",
+]
