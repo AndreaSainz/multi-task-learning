@@ -35,11 +35,12 @@ W = 100
 num_angles = 60
 angle_range = [0, np.pi]
 i_0 = 10**5
-sigma_data = 0.3
+sinogram_noise_std = 0.3
+prior_gradient_noise_std = sinogram_noise_std
 
 # model training parameters 
 noisy_images= False
-sigma_image= False
+image_noise_std= False
 sirt_images= False
 sirt_iterations= False
 sirt_alpha= False
@@ -81,8 +82,8 @@ AT_torch = to_autograd(A.T, is_2d=True, num_extra_dims=2)
 
 
 # create pytorch training dataloader
-train_dataloader = import_data(True, False, n_train, None, A, num_angles, sigma_data, i_0, H, W, noisy_images,
-                sigma_image, sirt_images, sirt_iterations, sirt_alpha, batch_size, seed, logger, accelerator, device)
+train_dataloader = import_data(True, False, n_train, None, A, num_angles, sinogram_noise_std, i_0, H, W, noisy_images,
+                image_noise_std, sirt_images, sirt_iterations, sirt_alpha, batch_size, seed, logger, accelerator, device)
 
 ###################################################################### Trained Classifier and Denoiser Models #####################################################################
 
@@ -164,7 +165,7 @@ for batch_id, batch in enumerate(train_dataloader):
         logger.info(f"original centre: {ground_truth_3}")
 
     images, images_SIRT, images_class, images_deno, psnr_history, ssim_history = inverse_only_pipeline(input_data, A_torch, AT_torch, alpha, 
-                                                        gamma, sigma_data, R_ini, R_min, R_max, I, decay_iters, H, W, ground_truth_1, 
+                                                        gamma, prior_gradient_noise_std, R_ini, R_min, R_max, I, decay_iters, H, W, ground_truth_1, 
                                                         ground_truth_3, ground_truth_2, regularizer, batch_id, results_dir, 
                                                         name, accelerator, True, True, False, False, logger, **parameters)
 
@@ -218,10 +219,11 @@ for batch_id, batch in enumerate(train_dataloader):
             "R_max" : R_max,
             "decay_iters" : decay_iters,
             "I" : I,
-            "sigma_data": sigma_data,
+            "sinogram_noise_std": sinogram_noise_std,
             "i_0": i_0,
             "num_angles" : num_angles,
             "angle_range" : angle_range,
+            "prior_gradient_noise_std" : prior_gradient_noise_std,
             "gt_images": gt_images,
             "gt_digits": gt_digits,
             "gt_centers": gt_centers,

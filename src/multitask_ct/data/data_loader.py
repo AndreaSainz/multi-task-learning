@@ -101,27 +101,27 @@ class CTDataset(Dataset):
 
        
 
-        # checking sigma_image is valid 
+        # checking image_noise_std is valid 
         if noisy_images:
-            if isinstance(sigma_image, (int, float)):
-                if sigma_image < 0:
-                    raise ValueError("sigma_image must be non-negative")
+            if isinstance(image_noise_std, (int, float)):
+                if image_noise_std < 0:
+                    raise ValueError("image_noise_std must be non-negative")
 
-            elif isinstance(sigma_image, (tuple, list)):
-                if len(sigma_image) != 2:
-                    raise ValueError("sigma_image must contain exactly 2 values")
+            elif isinstance(image_noise_std, (tuple, list)):
+                if len(image_noise_std) != 2:
+                    raise ValueError("image_noise_std must contain exactly 2 values")
 
-                if not all(isinstance(s, (int, float)) for s in sigma_image):
-                    raise TypeError("sigma_image values must be numbers")
+                if not all(isinstance(s, (int, float)) for s in image_noise_std):
+                    raise TypeError("image_noise_std values must be numbers")
 
-                if any(s < 0 for s in sigma_image):
-                    raise ValueError("sigma_image values must be non-negative")
+                if any(s < 0 for s in image_noise_std):
+                    raise ValueError("image_noise_std values must be non-negative")
 
-                sigma_image = sorted(sigma_image)
+                image_noise_std = sorted(image_noise_std)
 
             else:
                 raise TypeError(
-                    "sigma_image must be a number or a tuple/list of 2 numbers"
+                    "image_noise_std must be a number or a tuple/list of 2 numbers"
                 )
 
 
@@ -336,7 +336,7 @@ class CTDataset(Dataset):
         The source image is placed at a seed-controlled location, projected, and
         corrupted with the configured sinogram noise. The returned dictionary always
         contains mnist_image, ground_truth_small, noisy_sinogram, ground_truth_image,
-        label, and centre. Optional keys depend on noisy_images and sirt_images.
+        label and centre. Optional keys depend on noisy_images and sirt_images.
         
         Parameters
         ----------
@@ -347,10 +347,10 @@ class CTDataset(Dataset):
         Returns
         -------
         dict[str, object]
-            When noisy_images is enabled, noisy_ground_truth_image and sigma are
+            When noisy_images is enabled, noisy_ground_truth_image and sampled_image_noise_std are
             returned. Otherwise, when sirt_images is enabled, the sample also
             contains sirt_reconstructions and iteration_normalized."""
-        sigma = 0.0
+        sampled_image_noise_std = 0.0
         iteration_normalized = None
 
 
@@ -379,13 +379,13 @@ class CTDataset(Dataset):
         if self.noisy_images:
             #if image_noise_std is a list, we randomdly select a noise level 
             if isinstance(self.image_noise_std, (tuple, list)):
-                sigma = torch.empty(1).uniform_(self.image_noise_std[0],self.image_noise_std[1]).item()
+                sampled_image_noise_std = torch.empty(1).uniform_(self.image_noise_std[0],self.image_noise_std[1]).item()
             else:
-                # if sigma is a number all images have the same gaussian noise
-                sigma = float(self.image_noise_std)
+                # if sampled_image_noise_std is a number all images have the same gaussian noise
+                sampled_image_noise_std = float(self.image_noise_std)
 
             # adding gaussian noise
-            noisy_ground_truth_small = (noisy_ground_truth_small + torch.randn_like(ground_truth_small) * sigma).clamp(0, 1)
+            noisy_ground_truth_small = (noisy_ground_truth_small + torch.randn_like(ground_truth_small) * sampled_image_noise_std).clamp(0, 1)
 
 
             return {

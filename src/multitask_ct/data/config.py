@@ -107,7 +107,7 @@ class DatasetConfig:
             raise ValueError("angle_range start and end must differ.")
 
         if self.sinogram_noise_std < 0:
-            raise ValueError("sigma_data must be non-negative.")
+            raise ValueError("sinogram_noise_std must be non-negative.")
 
         if self.i_0 <= 0:
             raise ValueError("i_0 must be positive.")
