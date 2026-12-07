@@ -5,88 +5,92 @@ from tomosipo.torch_support import to_autograd
 import numpy as np
 import tomosipo as ts
 from torch.utils.data import DataLoader, random_split
-from multitask_ct.data.data_import import import_data
-from multitask_ct.pipelines.pipelines import inverse_gradient_only_pipeline
+from multitask_ct.ct.operators import ct_operator
+from multitask_ct.data.config import LoaderConfig
+from multitask_ct.data.factory import create_ct_dataset
+from multitask_ct.data.loading import create_data_loaders
+from multitask_ct.data.presets import DEFAULT_LOADER_CONFIG, MNIST_CT_60
+from dataclasses import replace
+from multitask_ct.utils.experiment_info import save_experiment_info
 from multitask_ct.models.score_unet import ContextUnet, ddpm_schedules
+from multitask_ct.pipelines.pipelines import inverse_gradient_only_pipeline
 from multitask_ct.utils.image_cropping import extract_crops, insert_crop
 from multitask_ct.utils.image_initilization import true_images_lines
 from multitask_ct.utils.plots import images_plots, psnr_plots, ssim_plots
 from multitask_ct.utils.logger import setup_logger
-from multitask_ct.ct.operators import ct_operator
 import matplotlib
 import logging
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import os
 
+torch.backends.cudnn.enabled = False
 
 
 ###################################################################### Parameters #####################################################################
 
-### data
+# Data configuration
 accelerator = Accelerator()
 device = accelerator.device
-n_train = 10
-batch_size = 1
-save_batch_id = 0
-H = 100
-W = 100
-num_angles = 60
-angle_range = [0, np.pi]
-i_0 = 10**5
-sigma_data = 0.3
 
-# model training parameters 
-noisy_images= False
-sigma_image= False
-sirt_images= False
-sirt_iterations= False
-sirt_alpha= False
+# dataloader settings
+loader_config = DEFAULT_LOADER_CONFIG
+
+# dataset generation (sinograms)
+data_config = replace( MNIST_CT_60, device=str(device) )
+H, W = data_config.dimension
+batch_size = loader_config.batch_size
+save_batch_id = 0
+
+
+# Build the CT operator and dataset from the imported configuration.
+A = ct_operator(H, W, data_config.angle_range,data_config.num_angles,data_config.geometry)
+A_torch = to_autograd(A, is_2d=True, num_extra_dims=2)
+AT_torch = to_autograd(A.T, is_2d=True, num_extra_dims=2)
+
+
+# logger and file names
+log_dir = "logs"
+name = "cdm_central_bands"
+os.makedirs(log_dir, exist_ok=True)
+logger = setup_logger(log_dir, name, accelerator = accelerator)
+
+# dataloaders
+dataset = create_ct_dataset(A, data_config)
+train_dataloader = create_data_loaders( dataset, loader_config, logger=logger, is_main_process=accelerator.is_main_process,)
+
 
 ### training parameters
-R_ini = 80
-R_min = 70
-R_max = 70
-decay_iters = 70
-I = 10
-alpha = 2e-1/(75.77664947509766)**2            #1/(liptchitz constant)^2: 2e-1/(53.595951080322266)**2 
-gamma =  5e-2 #1e-3
+restoration_parameters = {
+    "alpha": 0.2 * data_config.sirt_alpha,
+    "gamma": 5e-2, #1e-3
+    "prior_gradient_noise_std": data_config.sinogram_noise_std,
+    "R_ini": 90,
+    "R_min": 90,
+    "R_max": 90,
+    "I": 40,
+    "decay_iters": 90
+}
 
 
 # saving directory
 results_dir = "simpler_pipeline/Results/ExperimentsScore/bands"
 os.makedirs(results_dir, exist_ok=True)
 
-# logger and file names
-log_dir = "logs"
-name = "cdm_central_bands"
-os.makedirs(log_dir, exist_ok=True)
+
+#models
+cdm_checkpoint = "/home/as3628/multi-task-learning/checkpoints/diffusion_model/model_39.pth"
+
 
 ## seeds
-seed = 29072000
-torch.manual_seed(0)
+seed = data_config.seed
+torch.manual_seed(seed)
 
-
-###################################################################### Logger ##################################################################
-logger = setup_logger(log_dir, name, accelerator = accelerator)
-
-###################################################################### Data #####################################################################
-
-# define CT geometry
-A = ct_operator(H, W, angle_range, num_angles, "parallel")
-A_torch  = to_autograd(A,   is_2d=True, num_extra_dims=2)
-AT_torch = to_autograd(A.T, is_2d=True, num_extra_dims=2)
-
-
-# create pytorch training dataloader
-train_dataloader = import_data(True, False, n_train, None, A, num_angles, sigma_data, i_0, H, W, noisy_images,
-                sigma_image, sirt_images, sirt_iterations, sirt_alpha, batch_size, seed, logger, accelerator, device)
 
 ###################################################################### Trained Score Models #####################################################################
-
 score_model = ContextUnet(in_channels=1, n_feat=128, n_classes=10)
 
-checkpoint = torch.load("/home/as3628/multi-task-learning/checkpoints/diffusion_model/model_39.pth", map_location="cpu")
+checkpoint = torch.load(cdm_checkpoint, map_location="cpu")
 t = torch.full((batch_size,), 5, device=device) #time step in the denoiser
 alpha_t = checkpoint["alpha_t"]
 beta_t = 1 - alpha_t
@@ -171,16 +175,32 @@ for batch_id, batch in enumerate(train_dataloader):
 
 
 
-    
 
     if accelerator.is_main_process and batch_id == 0 :
         logger.info(f"Original digit: {ground_truth_2}")
         logger.info(f"original centre: {ground_truth_3}")
 
-    images, images_SIRT, psnr_history, ssim_history = inverse_gradient_only_pipeline(input_data, x, A_torch, AT_torch, alpha, 
-                                                        gamma, sigma_data, R_ini, R_min, R_max, I, decay_iters, H, W, ground_truth_1, 
-                                                        ground_truth_3, ground_truth_2, regularizer, batch_id, results_dir, 
-                                                        name, accelerator, True, True, False, False, logger, **parameters)
+    images, images_SIRT, psnr_history, ssim_history = inverse_gradient_only_pipeline(y=input_data,
+                                                                                    x=x,
+                                                                                    A_torch=A_torch,
+                                                                                    AT_torch=AT_torch,
+                                                                                    H=H,
+                                                                                    W=W,
+                                                                                    x_true=ground_truth_1,
+                                                                                    centre_true=ground_truth_3,
+                                                                                    digit_true=ground_truth_2,
+                                                                                    regularizer=regularizer,
+                                                                                    batch_id=batch_id,
+                                                                                    results_dir=results_dir,
+                                                                                    name=name,
+                                                                                    accelerator=accelerator,
+                                                                                    verbose_images=True,
+                                                                                    verbose_metrics=True,
+                                                                                    verbose_convergence=False,
+                                                                                    verbose_gradient=False,
+                                                                                    logger=logger,
+                                                                                    **restoration_parameters,
+                                                                                    **parameters)
 
 
     if accelerator.is_main_process and batch_id == 0:
@@ -199,11 +219,12 @@ for batch_id, batch in enumerate(train_dataloader):
 
     
         for b in range(B):
-            gt_images.append(ground_truth_1.detach().cpu())
-            gt_digits.append(ground_truth_2.detach().cpu())
-            gt_centers.append(ground_truth_3.detach().cpu())
-            model_images.append(images)
-            sirt_images.append(images_SIRT)
+            gt_images.append(ground_truth_1[b].detach().cpu())
+            gt_digits.append(ground_truth_2[b].detach().cpu())
+            gt_centers.append(ground_truth_3[b].detach().cpu())
+
+            model_images.append([image[b].detach().cpu() for image in images])
+            sirt_images.append([image[b].detach().cpu() for image in images_SIRT])
             sirt_psnr.append([d["psnr_x_sirt"] for d in psnr_history])
             model_psnr.append([d["psnr_x"] for d in psnr_history])
             sirt_ssim.append([d["ssim_x_sirt"] for d in ssim_history])
@@ -215,15 +236,6 @@ for batch_id, batch in enumerate(train_dataloader):
 
 
         results = {
-            "R_ini" : R_ini,
-            "R_min" : R_min,
-            "R_max" : R_max,
-            "decay_iters" : decay_iters,
-            "I" : I,
-            "sigma_data": sigma_data,
-            "i_0": i_0,
-            "num_angles" : num_angles,
-            "angle_range" : angle_range,
             "gt_images": gt_images,
             "gt_digits": gt_digits,
             "gt_centers": gt_centers,
@@ -261,3 +273,31 @@ for batch_id, batch in enumerate(train_dataloader):
             torch.distributed.destroy_process_group()
         
         break
+
+
+
+# saving information from experiment
+if accelerator.is_main_process:
+
+    save_experiment_info(
+        results_dir,
+        experiment_type="prior_guided_image_restoration",
+        experiment_name=name,
+        dataset_config=data_config,
+        loader_config=loader_config,
+        model_info={
+            "type": "conditional_diffusion_model",
+            "cdm_checkpoint":cdm_checkpoint
+        },
+        restoration_info={
+            "method": "prior_guided_image_restoration",
+            **restoration_parameters,
+        },
+        training_info={
+            "details": (
+                "Training parameters are not recorded here; "
+                "see the checkpoint's training configuration."
+            )
+        },
+        notes="Restoration from an image with a missing band.",
+    )

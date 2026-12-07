@@ -25,7 +25,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import os
 
-
+torch.backends.cudnn.enabled = False
 
 ###################################################################### Parameters #####################################################################
 
@@ -33,20 +33,27 @@ import os
 accelerator = Accelerator()
 device = accelerator.device
 
-# dataset generation (sinogramss)
-data_config = replace( MNIST_CT_60, device=str(device) )
-H, W = data_config.dimension
-
-
 # dataloader settings
 loader_config = DEFAULT_LOADER_CONFIG
 
+# dataset generation (sinograms)
+data_config = replace( MNIST_CT_60, device=str(device) )
+H, W = data_config.dimension
 batch_size = loader_config.batch_size
+save_batch_id = 0
+
 
 # Build the CT operator and dataset from the imported configuration.
 A = ct_operator(H,W,data_config.angle_range,data_config.num_angles,data_config.geometry)
 A_torch = to_autograd(A, is_2d=True, num_extra_dims=2)
 AT_torch = to_autograd(A.T, is_2d=True, num_extra_dims=2)
+
+
+# logger and file names
+log_dir = "logs"
+name = "bayes_central_bands"
+os.makedirs(log_dir, exist_ok=True)
+logger = setup_logger(log_dir, name, accelerator = accelerator)
 
 # dataloaders
 dataset = create_ct_dataset(A, data_config)
@@ -62,7 +69,7 @@ restoration_parameters = {
     "R_min": 90,
     "R_max": 90,
     "I": 40,
-    "decay_iters": 90,
+    "decay_iters": 90
 }
 
 
@@ -70,14 +77,9 @@ restoration_parameters = {
 results_dir = "simpler_pipeline/Results/ExperimentsClassDeno/bands"
 os.makedirs(results_dir, exist_ok=True)
 
-# logger and file names
-log_dir = "logs"
-name = "bayes_central_bands"
-os.makedirs(log_dir, exist_ok=True)
-
 
 #models
-classifier_checkpoint = "/home/as3628/multi-task-learning/checkpoints/classifier/cnn_classifier_clean1yrp_best.pt"
+classifier_checkpoint = "/home/as3628/multi-task-learning/checkpoints/classifier/cnn_classifier_mnist_noisy_best.pt"
 denoiser_checkpoint = "/home/as3628/multi-task-learning/checkpoints/denoiser/dncnn_best.pt"
 
 
@@ -85,8 +87,7 @@ denoiser_checkpoint = "/home/as3628/multi-task-learning/checkpoints/denoiser/dnc
 seed = data_config.seed
 torch.manual_seed(seed)
 
-###################################################################### Logger ##################################################################
-logger = setup_logger(log_dir, name, accelerator = accelerator)
+
 
 
 ###################################################################### Trained Classifier and Denoiser Models #####################################################################
@@ -216,13 +217,13 @@ for batch_id, batch in enumerate(train_dataloader):
 
     
         for b in range(B):
-            gt_images.append(ground_truth_1.detach().cpu())
-            gt_digits.append(ground_truth_2.detach().cpu())
-            gt_centers.append(ground_truth_3.detach().cpu())
-            model_images.append(images)
-            sirt_images.append(images_SIRT)
-            class_images.append(images_class)
-            deno_images.append(images_deno)
+            gt_images.append(ground_truth_1[b].detach().cpu())
+            gt_digits.append(ground_truth_2[b].detach().cpu())
+            gt_centers.append(ground_truth_3[b].detach().cpu())
+            model_images.append([image[b].detach().cpu() for image in images])
+            sirt_images.append([image[b].detach().cpu() for image in images_SIRT])
+            class_images.append([image[b].detach().cpu() for image in images_class])
+            deno_images.append([image[b].detach().cpu() for image in images_deno])
             sirt_psnr.append([d["psnr_x_sirt"] for d in psnr_history])
             model_psnr.append([d["psnr_x"] for d in psnr_history])
             class_psnr.append([d["psnr_x_class"] for d in psnr_history])
@@ -244,15 +245,6 @@ for batch_id, batch in enumerate(train_dataloader):
 
 
         results = {
-            "R_ini" : R_ini,
-            "R_min" : R_min,
-            "R_max" : R_max,
-            "decay_iters" : decay_iters,
-            "I" : I,
-            "sigma_data": sigma_data,
-            "i_0": i_0,
-            "num_angles" : num_angles,
-            "angle_range" : angle_range,
             "gt_images": gt_images,
             "gt_digits": gt_digits,
             "gt_centers": gt_centers,
@@ -304,33 +296,28 @@ for batch_id, batch in enumerate(train_dataloader):
 
 
 # saving information from experiment
-save_experiment_info(
-    results_dir,
-    experiment_type="prior_guided_image_restoration",
-    experiment_name=name,
-    dataset_config=data_config,
-    loader_config=loader_config,
-    model_info={
-        "type": "classifier_denoiser",
-        "classifier_checkpoint":classifier_checkpoint,
-        "denoiser_checkpoint": denoiser_checkpoint,
-    },
-    restoration_info={
-        "method": "prior_guided_image_restoration",
-        "regularizer": regularizer,
-        "iterations": I,
-        "alpha": alpha,
-        "gamma": gamma,
-        "R_ini": R_ini,
-        "R_min": R_min,
-        "R_max": R_max,
-        "decay_iters": decay_iters,
-    },
-    training_info={
-        "details": (
-            "Training parameters are not recorded here; "
-            "see the checkpoint's training configuration."
-        )
-    },
-    notes="Restoration from an image with a missing band.",
-)
+if accelerator.is_main_process:
+
+    save_experiment_info(
+        results_dir,
+        experiment_type="prior_guided_image_restoration",
+        experiment_name=name,
+        dataset_config=data_config,
+        loader_config=loader_config,
+        model_info={
+            "type": "classifier_denoiser",
+            "classifier_checkpoint":classifier_checkpoint,
+            "denoiser_checkpoint": denoiser_checkpoint,
+        },
+        restoration_info={
+            "method": "prior_guided_image_restoration",
+            **restoration_parameters,
+        },
+        training_info={
+            "details": (
+                "Training parameters are not recorded here; "
+                "see the checkpoint's training configuration."
+            )
+        },
+        notes="Restoration from an image with a missing band.",
+    )
