@@ -106,7 +106,7 @@ class DatasetConfig:
         if self.angle_range[0] == self.angle_range[1]:
             raise ValueError("angle_range start and end must differ.")
 
-        if self.sigma_data < 0:
+        if self.sigma < 0:
             raise ValueError("sigma_data must be non-negative.")
 
         if self.i_0 <= 0:

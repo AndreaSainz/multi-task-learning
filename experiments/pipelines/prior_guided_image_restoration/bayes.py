@@ -5,7 +5,12 @@ from tomosipo.torch_support import to_autograd
 import numpy as np
 import tomosipo as ts
 from torch.utils.data import DataLoader, random_split
-from multitask_ct.data.data_import import import_data
+from multitask_ct.ct.operators import ct_operator
+from multitask_ct.data.config import LoaderConfig
+from multitask_ct.data.factory import create_ct_dataset
+from multitask_ct.data.loading import create_data_loaders
+from multitask_ct.data.presets import DEFAULT_LOADER_CONFIG, MNIST_CT_60
+from multitask_ct.utils.experiment_info import save_experiment_info
 from multitask_ct.models.classifier import CNNClassifier
 from multitask_ct.models.denoiser import ResUNetDenoiser
 from multitask_ct.pipelines.pipelines import inverse_gradient_only_pipeline
@@ -13,7 +18,6 @@ from multitask_ct.utils.image_cropping import extract_crops, insert_crop
 from multitask_ct.utils.image_initilization import true_images_lines
 from multitask_ct.utils.plots import images_plots, psnr_plots, ssim_plots
 from multitask_ct.utils.logger import setup_logger
-from multitask_ct.ct.operators import ct_operator
 import matplotlib
 import logging
 matplotlib.use("Agg")
@@ -24,25 +28,30 @@ import os
 
 ###################################################################### Parameters #####################################################################
 
-### data
+# Data configuration
 accelerator = Accelerator()
 device = accelerator.device
-n_train = 10
-batch_size = 1
-save_batch_id = 0
-H = 100
-W = 100
-num_angles = 60
-angle_range = [0, np.pi]
-i_0 = 10**5
-sigma_data = 0.3
 
-# model training parameters 
-noisy_images= False
-sigma_image= False
-sirt_images= False
-sirt_iterations= False
-sirt_alpha= False
+# dataset generation (sinogramss)
+data_config = replace( MNIST_CT_60, device=str(device) )
+H, W = data_config.dimension
+alpha = data_config.sirt_alpha #same operator for generation and reconstruction, so same liptchitz constant
+
+
+# dataloader settings
+loader_config = DEFAULT_LOADER_CONFIG
+
+batch_size = loader_config.batch_size
+
+# Build the CT operator and dataset from the imported configuration.
+A = ct_operator(H,W,data_config.angle_range,data_config.num_angles,data_config.geometry)
+A_torch = to_autograd(A, is_2d=True, num_extra_dims=2)
+AT_torch = to_autograd(A.T, is_2d=True, num_extra_dims=2)
+
+# dataloaders
+dataset = create_ct_dataset(A, data_config)
+train_dataloader = create_data_loaders( dataset, loader_config, logger=logger, is_main_process=accelerator.is_main_process,)
+
 
 ### training parameters
 R_ini = 90
@@ -50,7 +59,6 @@ R_min = 90
 R_max = 90
 decay_iters = 90
 I = 40
-alpha = 2e-1/(75.77664947509766)**2            #1/(liptchitz constant)^2: 2e-1/(53.595951080322266)**2 
 gamma  = [0.52, 0.12]   #[8e-2, 5e-2] 
 
 
@@ -63,36 +71,28 @@ log_dir = "logs"
 name = "bayes_central_bands"
 os.makedirs(log_dir, exist_ok=True)
 
+
+#models
+classifier_checkpoint = "/home/as3628/multi-task-learning/checkpoints/classifier/cnn_classifier_clean1yrp_best.pt"
+denoiser_checkpoint = "/home/as3628/multi-task-learning/checkpoints/denoiser/dncnn_best.pt"
+
+
 ## seeds
-seed = 29072000
-torch.manual_seed(0)
-
-
+seed = data_config.seed
+torch.manual_seed(seed)
 
 ###################################################################### Logger ##################################################################
 logger = setup_logger(log_dir, name, accelerator = accelerator)
 
-###################################################################### Data #####################################################################
-
-# define CT geometry
-A = ct_operator(H, W, angle_range, num_angles, "parallel")
-A_torch  = to_autograd(A,   is_2d=True, num_extra_dims=2)
-AT_torch = to_autograd(A.T, is_2d=True, num_extra_dims=2)
-
-
-# create pytorch training dataloader
-train_dataloader = import_data(True, False, n_train, None, A, num_angles, sigma_data, i_0, H, W, noisy_images,
-                sigma_image, sirt_images, sirt_iterations, sirt_alpha, batch_size, seed, logger, accelerator, device)
 
 ###################################################################### Trained Classifier and Denoiser Models #####################################################################
-
 class_model = CNNClassifier()
-checkpoint = torch.load("/home/as3628/multi-task-learning/checkpoints/classifier/cnn_classifier_clean1yrp_best.pt", map_location="cpu")
+checkpoint = torch.load(classifier_checkpoint, map_location="cpu")
 class_model.load_state_dict(checkpoint) #["model"])
 
 
 den_model = ResUNetDenoiser()
-checkpoint = torch.load("/home/as3628/multi-task-learning/checkpoints/denoiser/dncnn_best.pt", map_location="cpu")
+checkpoint = torch.load(denoiser_checkpoint, map_location="cpu")
 den_model.load_state_dict(checkpoint)
 
 
@@ -279,3 +279,37 @@ for batch_id, batch in enumerate(train_dataloader):
             torch.distributed.destroy_process_group()
         
         break
+
+
+
+# saving information from experiment
+save_experiment_info(
+    results_dir,
+    experiment_type="prior_guided_image_restoration",
+    experiment_name=name,
+    dataset_config=data_config,
+    loader_config=loader_config,
+    model_info={
+        "type": "classifier_denoiser",
+        "classifier_checkpoint":classifier_checkpoint,
+        "denoiser_checkpoint": denoiser_checkpoint,
+    },
+    restoration_info={
+        "method": "prior_guided_image_restoration",
+        "regularizer": regularizer,
+        "iterations": I,
+        "alpha": alpha,
+        "gamma": gamma,
+        "R_ini": R_ini,
+        "R_min": R_min,
+        "R_max": R_max,
+        "decay_iters": decay_iters,
+    },
+    training_info={
+        "details": (
+            "Training parameters are not recorded here; "
+            "see the checkpoint's training configuration."
+        )
+    },
+    notes="Restoration from an image with a missing band.",
+)
