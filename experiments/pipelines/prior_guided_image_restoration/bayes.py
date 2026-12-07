@@ -36,7 +36,6 @@ device = accelerator.device
 # dataset generation (sinogramss)
 data_config = replace( MNIST_CT_60, device=str(device) )
 H, W = data_config.dimension
-alpha = data_config.sirt_alpha #same operator for generation and reconstruction, so same liptchitz constant
 
 
 # dataloader settings
@@ -55,12 +54,16 @@ train_dataloader = create_data_loaders( dataset, loader_config, logger=logger, i
 
 
 ### training parameters
-R_ini = 90
-R_min = 90
-R_max = 90
-decay_iters = 90
-I = 40
-gamma  = [0.52, 0.12]   #[8e-2, 5e-2] 
+restoration_parameters = {
+    "alpha": 0.2 * data_config.sirt_alpha,
+    "gamma": [0.52, 0.12], #[8e-2, 5e-2] 
+    "prior_gradient_noise_std": data_config.sinogram_noise_std,
+    "R_ini": 90,
+    "R_min": 90,
+    "R_max": 90,
+    "I": 40,
+    "decay_iters": 90,
+}
 
 
 # saving directory
@@ -174,10 +177,27 @@ for batch_id, batch in enumerate(train_dataloader):
         logger.info(f"Original digit: {ground_truth_2}")
         logger.info(f"original centre: {ground_truth_3}")
 
-    images, images_SIRT, images_class, images_deno, psnr_history, ssim_history = inverse_gradient_only_pipeline(input_data, x, A_torch, AT_torch, alpha, 
-                                                        gamma, sigma_data, R_ini, R_min, R_max, I, decay_iters, H, W, ground_truth_1, 
-                                                        ground_truth_3, ground_truth_2, regularizer, batch_id, results_dir, 
-                                                        name, accelerator, True, True, False, False, logger, **parameters)
+    images, images_SIRT, images_class, images_deno, psnr_history, ssim_history = inverse_gradient_only_pipeline( y=input_data,
+                                                                                                                    x=x,
+                                                                                                                    A_torch=A_torch,
+                                                                                                                    AT_torch=AT_torch,
+                                                                                                                    H=H,
+                                                                                                                    W=W,
+                                                                                                                    x_true=ground_truth_1,
+                                                                                                                    centre_true=ground_truth_3,
+                                                                                                                    digit_true=ground_truth_2,
+                                                                                                                    regularizer=regularizer,
+                                                                                                                    batch_id=batch_id,
+                                                                                                                    results_dir=results_dir,
+                                                                                                                    name=name,
+                                                                                                                    accelerator=accelerator,
+                                                                                                                    verbose_images=True,
+                                                                                                                    verbose_metrics=True,
+                                                                                                                    verbose_convergence=False,
+                                                                                                                    verbose_gradient=False,
+                                                                                                                    logger=logger,
+                                                                                                                    **restoration_parameters,
+                                                                                                                    **parameters)
 
 
     if accelerator.is_main_process and batch_id == 0:
