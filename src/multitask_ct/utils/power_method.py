@@ -38,7 +38,7 @@ def power_method(
 
     Returns
     -------
-    sigma : torch.Tensor
+    operator_norm_estimate : torch.Tensor
         Estimated operator norm.
     """
     if device is None:
@@ -58,16 +58,16 @@ def power_method(
         beta = torch.linalg.norm(z)
         arr = (1.0 / beta) * z
         error = torch.linalg.norm(op(arr) - beta * u)
-        sigma = beta
+        operator_norm_estimate = beta
         arr_old = arr
         i += 1
         if i >= maxiter:
-            return sigma
+            return operator_norm_estimate
 
-    return sigma
+    return operator_norm_estimate
 
-sigma = power_method(A)
-print(f"Lipschitz constant: {sigma}")
+operator_norm_estimate = power_method(A)
+print(f"Lipschitz constant: {operator_norm_estimate}")
 
 
 

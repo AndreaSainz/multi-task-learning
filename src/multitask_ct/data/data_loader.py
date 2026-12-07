@@ -26,8 +26,8 @@ class CTDataset(Dataset):
     together with labels and ground-truth image/location metadata.
     """
     
-    def __init__(self, training, testing, A, dimension=(50, 50), num_angles=60, sigma = 0.1, i_0 = 10**5, constant = 10**2, noisy_images=False,
-                sigma_image=0.1, sirt_images = False, sirt_iterations = 30, sirt_alpha = 1/(53.595951080322266)**2,cut = False,  seed = 29072000, max_len = None,  device="cuda", dataset_name="mnist"):
+    def __init__(self, training, testing, A, dimension=(50, 50), num_angles=60, sinogram_noise_std = 0.1, i_0 = 10**5, constant = 10**2, noisy_images=False,
+                image_noise_std=0.1, sirt_images = False, sirt_iterations = 30, sirt_alpha = 1/(53.595951080322266)**2,cut = False,  seed = 29072000, max_len = None,  device="cuda", dataset_name="mnist"):
         """Initialize the image source and CT simulation settings.
         
         Parameters
@@ -43,7 +43,7 @@ class CTDataset(Dataset):
             Height and width of the padded phantom canvas.
         num_angles : int
             Number of projection angles used when computing SIRT normalization.
-        sigma : float
+        sinogram_noise_std : float
             Standard deviation of additive Gaussian sinogram noise.
         i_0 : float
             Incident photon count for the Poisson noise model.
@@ -52,7 +52,7 @@ class CTDataset(Dataset):
             generation.
         noisy_images : bool
             Add a Gaussian-corrupted version of the source image to each sample.
-        sigma_image : float or tuple[float, float]
+        image_noise_std : float or tuple[float, float]
             Fixed image-noise level or the bounds for sampling one.
         sirt_images : bool
             Compute SIRT reconstructions for each sample.
@@ -95,7 +95,7 @@ class CTDataset(Dataset):
         self.dimension = dimension
         self.H, self.W = self.dimension
         self.num_angles = num_angles
-        self.sigma = sigma
+        self.sinogram_noise_std = sinogram_noise_std
         self.i_0 = i_0
         self.constant = constant
 
@@ -144,7 +144,7 @@ class CTDataset(Dataset):
 
         # for models training (noisy or sirt images)
         self.noisy_images = noisy_images
-        self.sigma_image = sigma_image
+        self.image_noise_std = image_noise_std
         self.sirt_images = sirt_images
         self.sirt_iterations = sirt_iterations
         self.sirt_alpha = sirt_alpha
@@ -191,7 +191,7 @@ class CTDataset(Dataset):
 
         return (f"MnistDataset(num_samples={self.max_len}, "
                 f"Training={self.training}, "
-                f"noise=Poisson+Gaussian(σ={self.sigma}), "
+                f"noise=Poisson+Gaussian(σ={self.sinogram_noise_std}), "
                 f"i_0={self.i_0})")
 
 
@@ -265,7 +265,7 @@ class CTDataset(Dataset):
         noisy_sinogram = -torch.log(measured_photons / self.i_0)
 
         # Adding gaussian noise (detector's imperfections)
-        gaussian_noise = torch.randn(sinogram.shape, device=sinogram.device, dtype=sinogram.dtype, generator=g) * self.sigma
+        gaussian_noise = torch.randn(sinogram.shape, device=sinogram.device, dtype=sinogram.dtype, generator=g) * self.sinogram_noise_std
 
         # Final result 
         noisy_sinogram += gaussian_noise
@@ -377,12 +377,12 @@ class CTDataset(Dataset):
         
         # true noisy image
         if self.noisy_images:
-            #if sigma_images is a list, we randomdly select a noise level 
-            if isinstance(self.sigma_image, (tuple, list)):
-                sigma = torch.empty(1).uniform_(self.sigma_image[0],self.sigma_image[1]).item()
+            #if image_noise_std is a list, we randomdly select a noise level 
+            if isinstance(self.image_noise_std, (tuple, list)):
+                sigma = torch.empty(1).uniform_(self.image_noise_std[0],self.image_noise_std[1]).item()
             else:
                 # if sigma is a number all images have the same gaussian noise
-                sigma = float(self.sigma_image)
+                sigma = float(self.image_noise_std)
 
             # adding gaussian noise
             noisy_ground_truth_small = (noisy_ground_truth_small + torch.randn_like(ground_truth_small) * sigma).clamp(0, 1)
@@ -391,7 +391,7 @@ class CTDataset(Dataset):
             return {
                 'mnist_image': img,
                 'noisy_ground_truth_image': noisy_ground_truth_small,
-                "sigma": sigma,
+                "image_noise_std": image_noise_std,
                 'ground_truth_small': ground_truth_small,
                 'noisy_sinogram': noisy_sino,
                 'ground_truth_image': im_prim,

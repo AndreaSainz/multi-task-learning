@@ -25,7 +25,9 @@ def save_sirt_dataset(dataloader, save_path):
     Returns
     -------
     None
-        Writes a dictionary with images, labels, and iterations to save_path."""
+        Writes a dictionary with images, labels, and iterations to save_path.
+    """
+
     all_images = []
     all_iterations = []
     all_labels = []
@@ -138,7 +140,8 @@ class SIRTDataset(Dataset):
         -------
         dict[str, torch.Tensor or float]
             A mapping with sirt_reconstructions and label, plus
-            iteration_normalized when noise_aware is enabled."""
+            iteration_normalized when noise_aware is enabled.
+        """
 
         image = self.images[idx].float()
 

@@ -114,9 +114,9 @@ context_mask = torch.ones(batch_size, device=device)
 # normlizing matrices
 M , D = normalization_matrices(A, A.T, 1, H, W, num_angles, device, num_extra_dims=1)
 zeta_scale = 0.09295959900229107
-sigma_scale = 0.08684175776720753
+diffusion_step_noise_scale = 0.08684175776720753
 
-def DPS(y, digit_class, T, I, zeta_scale, sigma_scale, A_torch, AT_torch, D, M, batch_id): 
+def DPS(y, digit_class, T, I, zeta_scale, diffusion_step_noise_scale, A_torch, AT_torch, D, M, batch_id): 
 
     # this line assure that if you want to iterate less tha the diffusion number of steps you take the correct iterations
     iters = np.unique(np.linspace(0, T-1, I).astype(int))
@@ -124,7 +124,7 @@ def DPS(y, digit_class, T, I, zeta_scale, sigma_scale, A_torch, AT_torch, D, M, 
 
     #hyperparameters
     zeta_schedule = torch.linspace(0.0, zeta_scale, I)
-    sigma_schedule = torch.linspace(0.0, sigma_scale, I)
+    diffusion_step_noise_schedule = torch.linspace(0.0, diffusion_step_noise_scale, I)
 
     B = y.shape[0]
     device = y.device
@@ -153,8 +153,8 @@ def DPS(y, digit_class, T, I, zeta_scale, sigma_scale, A_torch, AT_torch, D, M, 
         # random noise (same size as images)
         z = torch.randn_like(x)
 
-        # posterior mean (last value of sigma should be 0)
-        x_1 = (((alpha_t[i])**(0.5))*(1-alpha_bar_prev)/(1-alphabar_t[i])) * x + (torch.sqrt(alpha_bar_prev)*beta_t[i]/(1-alphabar_t[i])) * x_0 + sigma_schedule[i]*z
+        # posterior mean (last value of diffusion_step_noise_schedule should be 0)
+        x_1 = (((alpha_t[i])**(0.5))*(1-alpha_bar_prev)/(1-alphabar_t[i])) * x + (torch.sqrt(alpha_bar_prev)*beta_t[i]/(1-alphabar_t[i])) * x_0 + diffusion_step_noise_schedule[i]*z
         
 
         # Reconstruction step (make sure the image looks similar to the data)
@@ -219,7 +219,7 @@ for batch_id, batch in enumerate(train_dataloader):
         x_sirt, _ = sirt_method(A_torch, AT_torch, x_sirt, input_data, D, M, alpha)
     
 
-    x = DPS(input_data, labels,  T, I, zeta_scale, sigma_scale, A_torch, AT_torch, D, M, batch_id)
+    x = DPS(input_data, labels,  T, I, zeta_scale, diffusion_step_noise_scale, A_torch, AT_torch, D, M, batch_id)
 
     # Save batch true_images as a grid
     B = len(x)
@@ -348,7 +348,7 @@ for batch_id, batch in enumerate(train_dataloader):
 
 #     zeta_scale = trial.suggest_float("zeta_scale",1e-7,1e-1,log=True)
 
-#     sigma_scale = trial.suggest_float("sigma_scale",1e-3,1.0,log=True)
+#     diffusion_step_noise_scale = trial.suggest_float("diffusion_step_noise_scale",1e-3,1.0,log=True)
 
 #     ssim_values = []
 
@@ -362,7 +362,7 @@ for batch_id, batch in enumerate(train_dataloader):
 #         # Use the same random seed for every trial
 #         torch.manual_seed(seed + batch_id)
 
-#         recon = DPS(input_data,labels,I,zeta_scale,sigma_scale)
+#         recon = DPS(input_data,labels,I,zeta_scale,diffusion_step_noise_scale)
 
 #         ssim = compute_ssim(recon.detach().cpu(),ground_truth.detach().cpu(),1.0)
 

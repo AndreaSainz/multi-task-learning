@@ -10,6 +10,7 @@ from multitask_ct.data.config import LoaderConfig
 from multitask_ct.data.factory import create_ct_dataset
 from multitask_ct.data.loading import create_data_loaders
 from multitask_ct.data.presets import DEFAULT_LOADER_CONFIG, MNIST_CT_60
+from dataclasses import replace
 from multitask_ct.utils.experiment_info import save_experiment_info
 from multitask_ct.models.classifier import CNNClassifier
 from multitask_ct.models.denoiser import ResUNetDenoiser

@@ -44,7 +44,7 @@ def test_dps_step_returns_correct_clean_estimate_and_shape(
         D=torch.ones_like(x_t),
         M=torch.ones_like(y),
         zeta=0.0,
-        sigma=0.0,
+        diffusion_step_noise_scale=0.0,
         num_diffusion_steps=diffusion_schedules["num_diffusion_steps"],
         noise=torch.zeros_like(x_t),
     )
@@ -79,7 +79,7 @@ def test_dps_step_uses_supplied_noise(diffusion_schedules, monkeypatch):
         D=torch.ones_like(x_t),
         M=torch.ones_like(y),
         zeta=0.0,
-        sigma=0.1,
+        diffusion_step_noise_scale=0.1,
         num_diffusion_steps=4,
         noise=noise,
     )
@@ -98,7 +98,7 @@ def test_dps_step_uses_supplied_noise(diffusion_schedules, monkeypatch):
         D=torch.ones_like(x_t),
         M=torch.ones_like(y),
         zeta=0.0,
-        sigma=0.0,
+        diffusion_step_noise_scale=0.0,
         num_diffusion_steps=4,
         noise=noise,
     )
@@ -131,7 +131,7 @@ def test_dps_step_rejects_out_of_range_timestep(
             D=torch.ones_like(x),
             M=torch.ones_like(x),
             zeta=0.0,
-            sigma=0.0,
+            diffusion_step_noise_scale=0.0,
             num_diffusion_steps=4,
             noise=torch.zeros_like(x),
         )
@@ -158,7 +158,7 @@ def test_dps_step_rejects_model_output_with_wrong_shape(
             D=torch.ones_like(x),
             M=torch.ones_like(x),
             zeta=0.0,
-            sigma=0.0,
+            diffusion_step_noise_scale=0.0,
             num_diffusion_steps=4,
             noise=torch.zeros_like(x),
         )
@@ -193,7 +193,7 @@ def test_dps_reconstruct_uses_descending_selected_timesteps(
         image_shape=(1, 5, 5),
         num_steps=2,
         zeta_scale=0.1,
-        sigma_scale=0.0,
+        diffusion_step_noise_scale=0.0,
         generator=torch.Generator().manual_seed(1),
     )
 

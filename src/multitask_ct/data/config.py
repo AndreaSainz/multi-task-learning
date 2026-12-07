@@ -29,13 +29,13 @@ class DatasetConfig:
         Number of projection angles.
     geometry:
         CT acquisition geometry used to create the operator.
-    sigma:
+    sinogram_noise_std:
         Standard deviation of additive Gaussian sinogram noise.
     i_0:
         Incident photon count for the Poisson noise model.
     noisy_images:
         Whether to return an additional noisy source image.
-    sigma_image:
+    image_noise_std:
         Fixed image noise level or a range from which to sample it.
     sirt_images:
         Whether to return SIRT reconstructions in dataset samples.
@@ -61,11 +61,11 @@ class DatasetConfig:
     num_angles: int = 60
     geometry: CTGeometry = "parallel"
 
-    sigma: float = 0.1
+    sinogram_noise_std: float = 0.1
     i_0: float = 10**5
 
     noisy_images: bool = False
-    sigma_image: float | tuple[float, float] = 0.1
+    image_noise_std: float | tuple[float, float] = 0.1
 
     sirt_images: bool = False
     sirt_iterations: int | list[int] | tuple[int, int] = 30
@@ -106,7 +106,7 @@ class DatasetConfig:
         if self.angle_range[0] == self.angle_range[1]:
             raise ValueError("angle_range start and end must differ.")
 
-        if self.sigma < 0:
+        if self.sinogram_noise_std < 0:
             raise ValueError("sigma_data must be non-negative.")
 
         if self.i_0 <= 0:

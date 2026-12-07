@@ -14,7 +14,7 @@ import os
 
 
     
-def inverse_gradient_only_pipeline(y, x, A_torch, AT_torch, alpha, gamma, sigma_data, R_ini, R_min, R_max, I, decay_iters, H, W, x_true, centre_true, digit_true, regularizer, batch_id, results_dir, name, accelerator, verbose_images, verbose_metrics, verbose_convergence, verbose_gradient, logger, **parameters):
+def inverse_gradient_only_pipeline(y, x, A_torch, AT_torch, alpha, gamma, prior_gradient_noise_std, R_ini, R_min, R_max, I, decay_iters, H, W, x_true, centre_true, digit_true, regularizer, batch_id, results_dir, name, accelerator, verbose_images, verbose_metrics, verbose_convergence, verbose_gradient, logger, **parameters):
     """
     Perform iterative image reconstruction using SIRT initialization followed
     by gradient-based regularization.
@@ -49,7 +49,7 @@ def inverse_gradient_only_pipeline(y, x, A_torch, AT_torch, alpha, gamma, sigma_
             regularizer, gamma contains the weights for the classification and
             denoising gradient components.
 
-        sigma_data : float
+        prior_gradient_noise_std : float
             Data noise scale used to scale the regularization gradient.
 
         R_ini : int
@@ -384,17 +384,17 @@ def inverse_gradient_only_pipeline(y, x, A_torch, AT_torch, alpha, gamma, sigma_
         for r in range(R):
 
             # BOTH image, meaning the one using the complete gradient
-            x_both , _ = update_case(x_both, y, A_torch, AT_torch, centre, digit, alpha, gamma, sigma_data, "both", False, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters)
+            x_both , _ = update_case(x_both, y, A_torch, AT_torch, centre, digit, alpha, gamma, prior_gradient_noise_std, "both", False, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters)
 
             # SIRT image
-            x_sirt , _ = update_case(x_sirt, y, A_torch, AT_torch, centre, digit, alpha, gamma, sigma_data, "none", True, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters)
+            x_sirt , _ = update_case(x_sirt, y, A_torch, AT_torch, centre, digit, alpha, gamma, prior_gradient_noise_std, "none", True, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters)
 
             if regularizer == "bayes":
                 #only classifier
-                x_class , _ = update_case(x_class, y, A_torch, AT_torch, centre, digit, alpha, gamma, sigma_data, "class", False, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters)
+                x_class , _ = update_case(x_class, y, A_torch, AT_torch, centre, digit, alpha, gamma, prior_gradient_noise_std, "class", False, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters)
 
                 #only denoiser
-                x_deno , _ = update_case(x_deno, y, A_torch, AT_torch, centre, digit, alpha, gamma, sigma_data, "deno", False, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters)
+                x_deno , _ = update_case(x_deno, y, A_torch, AT_torch, centre, digit, alpha, gamma, prior_gradient_noise_std, "deno", False, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters)
 
 
         # taking crops
@@ -535,7 +535,7 @@ def inverse_gradient_only_pipeline(y, x, A_torch, AT_torch, alpha, gamma, sigma_
 
 
 
-def inverse_only_pipeline(y, A_torch, AT_torch, alpha, gamma, sigma_data, R_ini, R_min, R_max, I, decay_iters, H, W, x_true, centre_true, digit_true, regularizer, batch_id, results_dir, name, accelerator, verbose_images, verbose_metrics, verbose_convergence, verbose_gradient, logger, **parameters):
+def inverse_only_pipeline(y, A_torch, AT_torch, alpha, gamma, prior_gradient_noise_std, R_ini, R_min, R_max, I, decay_iters, H, W, x_true, centre_true, digit_true, regularizer, batch_id, results_dir, name, accelerator, verbose_images, verbose_metrics, verbose_convergence, verbose_gradient, logger, **parameters):
     """
     Perform the complete inverse problem reconstruction pipeline using SIRT
     followed by weighted gradient descent with a task-based regularizer.
@@ -567,7 +567,7 @@ def inverse_only_pipeline(y, A_torch, AT_torch, alpha, gamma, sigma_data, R_ini,
             For the Bayesian regularizer, gamma[0] and gamma[1] weight the
             classification and denoising components, respectively.
 
-        sigma_data : float
+        prior_gradient_noise_std : float
             Data noise scale used to scale the regularization gradient.
 
         R_ini : int
@@ -881,17 +881,17 @@ def inverse_only_pipeline(y, A_torch, AT_torch, alpha, gamma, sigma_data, R_ini,
         for r in range(R):
 
             # BOTH image, meaning the one using the complete gradient
-            x_both , _ = update_case(x_both, y, A_torch, AT_torch, centre, digit, alpha, gamma, sigma_data, "both", True, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters)
+            x_both , _ = update_case(x_both, y, A_torch, AT_torch, centre, digit, alpha, gamma, prior_gradient_noise_std, "both", True, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters)
 
             # SIRT image
-            x_sirt , _ = update_case(x_sirt, y, A_torch, AT_torch, centre, digit, alpha, gamma, sigma_data, "none", True, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters)
+            x_sirt , _ = update_case(x_sirt, y, A_torch, AT_torch, centre, digit, alpha, gamma, prior_gradient_noise_std, "none", True, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters)
 
             if regularizer == "bayes":
                 #only classifier
-                x_class , _ = update_case(x_class, y, A_torch, AT_torch, centre, digit, alpha, gamma, sigma_data, "class", True, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters)
+                x_class , _ = update_case(x_class, y, A_torch, AT_torch, centre, digit, alpha, gamma, prior_gradient_noise_std, "class", True, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters)
 
                 #only denoiser
-                x_deno , _ = update_case(x_deno, y, A_torch, AT_torch, centre, digit, alpha, gamma, sigma_data, "deno", True, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters)
+                x_deno , _ = update_case(x_deno, y, A_torch, AT_torch, centre, digit, alpha, gamma, prior_gradient_noise_std, "deno", True, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters)
 
 
         # taking crops

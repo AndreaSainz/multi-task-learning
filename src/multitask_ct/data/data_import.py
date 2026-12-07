@@ -10,8 +10,8 @@ from multitask_ct.data.factory import create_ct_dataset
 from multitask_ct.data.loading import create_data_loaders
 
 
-def import_data(training, validation, length_train, length_validation, A, num_angles, sigma_data, i_0, H, W, noisy_images,
-                sigma_image, sirt_images, sirt_iterations, sirt_alpha, batch_size, seed, 
+def import_data(training, validation, length_train, length_validation, A, num_angles, sinogram_noise_std, i_0, H, W, noisy_images,
+                image_noise_std, sirt_images, sirt_iterations, sirt_alpha, batch_size, seed, 
             logger=None, accelerator=None, device="cuda", dataset_name="mnist"):
 
     """Build a stratified loader from an MNIST-family CT dataset.
@@ -36,7 +36,7 @@ def import_data(training, validation, length_train, length_validation, A, num_an
         Forward CT operator supplied to create_ct_dataset.
     num_angles : int
         Number of projection angles used by the CT configuration.
-    sigma_data : float
+    sinogram_noise_std : float
         Gaussian sinogram noise scale.
     i_0 : float
         Incident photon count for the Poisson noise model.
@@ -44,7 +44,7 @@ def import_data(training, validation, length_train, length_validation, A, num_an
         Height and width of the padded phantom canvas.
     noisy_images : bool
         Include Gaussian-corrupted source images in each sample.
-    sigma_image : float or tuple[float, float]
+    image_noise_std : float or tuple[float, float]
         Fixed image-noise scale or range for sampling it.
     sirt_images : bool
         Include SIRT reconstructions in each sample.
@@ -82,10 +82,10 @@ def import_data(training, validation, length_train, length_validation, A, num_an
         split="train" if training else "test",
         dimension=(H, W),
         num_angles=num_angles,
-        sigma=sigma_data,
+        sinogram_noise_std=sinogram_noise_std,
         i_0=i_0,
         noisy_images=noisy_images,
-        sigma_image=sigma_image,
+        image_noise_std=image_noise_std,
         sirt_images=sirt_images,
         sirt_iterations=sirt_iterations,
         sirt_alpha=sirt_alpha,

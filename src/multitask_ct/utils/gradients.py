@@ -211,7 +211,7 @@ def bayes_grad(crop_x, digit, mode, gamma, class_model, den_model):
 
 
 
-def update_case(x, y, A_torch, AT_torch, centre, digit, alpha, gamma, sigma_data, mode, if_sirt, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters):
+def update_case(x, y, A_torch, AT_torch, centre, digit, alpha, gamma, prior_gradient_noise_std, mode, if_sirt, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters):
     """
     Perform one reconstruction update consisting of an optional SIRT step
     followed by a regularization gradient step.
@@ -249,7 +249,7 @@ def update_case(x, y, A_torch, AT_torch, centre, digit, alpha, gamma, sigma_data
             Bayesian regularizer, gamma contains the weights of the classification
             and denoising gradient components.
 
-        sigma_data : float
+        prior_gradient_noise_std : float
             Data noise scale used to scale the regularization gradient.
 
         mode : str
@@ -342,7 +342,7 @@ def update_case(x, y, A_torch, AT_torch, centre, digit, alpha, gamma, sigma_data
     on the crops and inserted back into the full-size image before applying
     the gradient descent update.
 
-    The regularization gradient is scaled by sigma_data**2 and, where
+    The regularization gradient is scaled by prior_gradient_noise_std**2 and, where
     applicable, by gamma. For the Bayesian regularizer, mode determines
     whether the classification gradient, denoising gradient, or both are
     used.
@@ -365,7 +365,7 @@ def update_case(x, y, A_torch, AT_torch, centre, digit, alpha, gamma, sigma_data
     # calculating the gradient of the crop image
     if regularizer == "nf":
         model = parameters["model"]
-        grad_crop = gamma * (sigma_data**2) * nfs_grad(crop_x, digit, model)
+        grad_crop = gamma * (prior_gradient_noise_std**2) * nfs_grad(crop_x, digit, model)
     
     elif regularizer == "cdm":
         score_model = parameters["score_model"]
@@ -375,12 +375,12 @@ def update_case(x, y, A_torch, AT_torch, centre, digit, alpha, gamma, sigma_data
         fixed_noise = parameters["fixed_noise"]
         sqrtab = parameters["sqrtab"]
         sqrtmab = parameters["sqrtmab"]
-        grad_crop = gamma * (sigma_data**2) * cdm_grad(crop_x, digit, t, t_input, context_mask, fixed_noise, sqrtab, sqrtmab, score_model)
+        grad_crop = gamma * (prior_gradient_noise_std**2) * cdm_grad(crop_x, digit, t, t_input, context_mask, fixed_noise, sqrtab, sqrtmab, score_model)
 
     elif regularizer == "bayes":
         class_model = parameters["class_model"]
         den_model = parameters["den_model"]
-        grad_crop = (sigma_data**2) * bayes_grad(crop_x, digit, mode, gamma, class_model, den_model)
+        grad_crop = (prior_gradient_noise_std**2) * bayes_grad(crop_x, digit, mode, gamma, class_model, den_model)
 
     
 

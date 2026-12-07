@@ -50,7 +50,7 @@ def _image_batch_shape(image_shape, batch_size):
 
 #one step of DPS. This function is necessary because in the whole pipeline we might need to stop DPS i an iteration to recalculate the values of the tasks
 def dps_step( x_t, timestep, y, digit_class, *, score_model, context_mask, alpha_t, beta_t, alphabar_t, sqrtab, sqrtmab, A_torch, AT_torch, 
-    D, M, zeta, sigma, num_diffusion_steps, noise=None):
+    D, M, zeta, diffusion_step_noise_scale, num_diffusion_steps, noise=None):
     """Perform one reverse diffusion step with an SIRT data-consistency update.
 
     ``noise`` can be supplied to make the step deterministic, which is useful
@@ -103,7 +103,7 @@ def dps_step( x_t, timestep, y, digit_class, *, score_model, context_mask, alpha
     # random noise (same size as images)
     z = torch.randn_like(x)
 
-    # posterior mean (last value of sigma should be 0)
+    # posterior mean (last value of diffusion_step_noise_scale should be 0)
     # DDPM posterior mean for the transition x_t -> x_{t-1}.
     posterior_mean = ( torch.sqrt(alpha_t[timestep]) * (1 - alpha_bar_prev) / denominator * x_t + torch.sqrt(alpha_bar_prev) * beta_t[timestep] / denominator * x_0)
 
@@ -115,7 +115,7 @@ def dps_step( x_t, timestep, y, digit_class, *, score_model, context_mask, alpha
     else:
         noise = noise.to(device=device, dtype=dtype)
 
-    x_prev = posterior_mean + sigma * noise
+    x_prev = posterior_mean + diffusion_step_noise_scale * noise
 
     # Reconstruction step (make sure the image looks similar to the data)
     for k in iter_sirt:
@@ -127,7 +127,7 @@ def dps_step( x_t, timestep, y, digit_class, *, score_model, context_mask, alpha
 
 
 def dps_reconstruct(y, digit_class, *, score_model, alpha_t, beta_t, alphabar_t, sqrtab, sqrtmab, 
-    context_mask, A_torch, AT_torch, D, M, image_shape, num_steps, zeta_scale, sigma_scale, generator=None):
+    context_mask, A_torch, AT_torch, D, M, image_shape, num_steps, zeta_scale, diffusion_step_noise_scale, generator=None):
 
     """Run a complete DPS reconstruction and return the reconstructed images.
 
@@ -155,7 +155,7 @@ def dps_reconstruct(y, digit_class, *, score_model, alpha_t, beta_t, alphabar_t,
     num_steps : int
         Number of reverse diffusion steps. Must be between 1 and the number
         of available diffusion timesteps.
-    zeta_scale, sigma_scale : float
+    zeta_scale, diffusion_step_noise_scale : float
         Maximum SIRT correction and Gaussian noise scales.
     generator : torch.Generator, optional
         Random generator used to initialize the image and sample step noise.
@@ -203,8 +203,8 @@ def dps_reconstruct(y, digit_class, *, score_model, alpha_t, beta_t, alphabar_t,
             f"got {num_steps}."
         )
 
-    if zeta_scale < 0 or sigma_scale < 0:
-        raise ValueError("zeta_scale and sigma_scale must be non-negative.")
+    if zeta_scale < 0 or diffusion_step_noise_scale < 0:
+        raise ValueError("zeta_scale and diffusion_step_noise_scale must be non-negative.")
 
     batch_size = y.shape[0]
     shape = _image_batch_shape(image_shape, batch_size)
@@ -223,7 +223,7 @@ def dps_reconstruct(y, digit_class, *, score_model, alpha_t, beta_t, alphabar_t,
     #The schedules are indexed by sampling position, not by diffusion
     # timestep. In reverse order, both strengths decrease toward zero.
     zeta_schedule = torch.linspace(0.0, zeta_scale, I)
-    sigma_schedule = torch.linspace(0.0, sigma_scale, I)
+    diffusion_step_noise_schedule = torch.linspace(0.0, diffusion_step_noise_scale, I)
     
     # initilize the image
     x = torch.randn((B, 1, 28, 28), device=device)
@@ -254,7 +254,7 @@ def dps_reconstruct(y, digit_class, *, score_model, alpha_t, beta_t, alphabar_t,
             D=D,
             M=M,
             zeta=zeta_schedule[schedule_index],
-            sigma=sigma_schedule[schedule_index],
+            diffusion_step_noise_scale=diffusion_step_noise_schedule[schedule_index],
             num_diffusion_steps=num_diffusion_steps,
             noise=step_noise
         )
