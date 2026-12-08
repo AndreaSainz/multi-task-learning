@@ -1,5 +1,5 @@
 import torch
-
+import pytest
 from multitask_ct.utils.power_method import power_method
 
 
@@ -33,3 +33,33 @@ def test_power_method_estimates_known_operator_norm():
         atol=1e-4,
         rtol=1e-4,
     )
+
+class ZeroOperator:
+    domain_shape = (2,)
+
+    def __call__(self, x):
+        return torch.zeros_like(x)
+
+    @property
+    def T(self):
+        return self
+
+
+def test_power_method_returns_zero_for_zero_operator():
+    estimate = power_method(ZeroOperator(), device="cpu")
+
+    torch.testing.assert_close(estimate, torch.tensor(0.0))
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"maxiter": 0}, "maxiter"),
+        ({"maxiter": 1.5}, "maxiter"),
+        ({"tol": 0.0}, "tol"),
+        ({"tol": float("nan")}, "tol"),
+    ],
+)
+def test_power_method_rejects_invalid_parameters(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        power_method(DiagonalOperator(), device="cpu", **kwargs)

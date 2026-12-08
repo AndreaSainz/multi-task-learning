@@ -4,6 +4,7 @@ import math
 import torch
 from torch.nn import MSELoss
 import torch.nn.functional as F
+import numbers
 
 
 def compute_psnr(mse, max_val=1.0):
@@ -28,11 +29,25 @@ def compute_psnr(mse, max_val=1.0):
         >>> mse_value = 0.001
         >>> psnr = compute_psnr(mse_value)
     """
-    
-    # Convert scalar inputs to a tensor
-    if not isinstance(mse, torch.Tensor):
-        mse = torch.tensor(mse, dtype=torch.float32)
+    mse = torch.as_tensor(mse)
 
+    if mse.is_complex():
+        raise TypeError("mse must contain real values.")
+    if not mse.is_floating_point():
+        mse = mse.float()
+    if not torch.isfinite(mse).all():
+        raise ValueError("mse must contain only finite values.")
+    if torch.any(mse < 0):
+        raise ValueError("mse cannot be negative.")
+    if (
+        isinstance(max_val, bool)
+        or not isinstance(max_val, numbers.Real)
+        or not math.isfinite(float(max_val))
+        or max_val <= 0
+    ):
+        raise ValueError("max_val must be a positive finite number.")
+        
+    
     psnr = torch.empty_like(mse)
     nonzero = mse > 0
     psnr[nonzero] = 10 * torch.log10((max_val ** 2) / mse[nonzero])
@@ -93,12 +108,37 @@ def compute_ssim(reconstructed, ground_truth, data_range):
     Example:
         >>> ssim_score = compute_ssim(reconstructed, ground_truth, data_range=1.0)
     """
-    
     # Ensure input tensors are 4D: [B, C, H, W]
     if reconstructed.ndim == 3:
         reconstructed = reconstructed.unsqueeze(1)
     if ground_truth.ndim == 3:
         ground_truth = ground_truth.unsqueeze(1)
+
+    if reconstructed.ndim != 4 or ground_truth.ndim != 4:
+        raise ValueError("Images must have shape (B, H, W) or (B, C, H, W).")
+    if reconstructed.shape != ground_truth.shape:
+        raise ValueError(
+            f"Images must have the same shape; got "
+            f"{tuple(reconstructed.shape)} and {tuple(ground_truth.shape)}."
+        )
+    if reconstructed.device != ground_truth.device:
+        raise ValueError("Images must be on the same device.")
+    if reconstructed.shape[0] == 0:
+        raise ValueError("The image batch cannot be empty.")
+    if min(reconstructed.shape[-2:]) < 11:
+        raise ValueError("SSIM requires image height and width of at least 11.")
+    if (
+        isinstance(data_range, bool)
+        or not isinstance(data_range, numbers.Real)
+        or not math.isfinite(float(data_range))
+        or data_range <= 0
+    ):
+        raise ValueError("data_range must be a positive finite number.")
+    if not reconstructed.is_floating_point():
+        reconstructed = reconstructed.float()
+    if not ground_truth.is_floating_point():
+        ground_truth = ground_truth.float()
+
 
     B = reconstructed.shape[0]
     vals = []
@@ -122,6 +162,22 @@ def compute_ssim(reconstructed, ground_truth, data_range):
 
 
 def compute_mse(pred, target):
+    if not isinstance(pred, torch.Tensor) or not isinstance(target, torch.Tensor):
+        raise TypeError("pred and target must be torch.Tensor objects.")
+    if pred.shape != target.shape:
+        raise ValueError(
+            f"pred and target must have the same shape; "
+            f"got {tuple(pred.shape)} and {tuple(target.shape)}."
+        )
+    if pred.ndim < 2:
+        raise ValueError("Inputs must include a batch dimension and data dimensions.")
+    if pred.device != target.device:
+        raise ValueError("pred and target must be on the same device.")
+    if not pred.is_floating_point():
+        pred = pred.float()
+    if not target.is_floating_point():
+        target = target.float()
+
     return ((pred - target) ** 2).flatten(1).mean(dim=1)
 
 
@@ -133,7 +189,29 @@ def update_confusion_matrix(cm, logits, target, num_classes=10):
     target: (B,)
     """
     pred = torch.argmax(logits, dim=1)
-    for t, p in zip(target.view(-1), pred.view(-1)):
+
+    if cm.ndim != 2 or cm.shape[0] != cm.shape[1] or cm.shape[0] == 0:
+        raise ValueError("cm must be a non-empty square matrix.")
+    if logits.ndim != 2:
+        raise ValueError("logits must have shape (B, num_classes).")
+
+    target = target.reshape(-1)
+    if logits.shape[0] != target.numel():
+        raise ValueError("logits and target must contain the same number of samples.")
+    if logits.shape[1] != num_classes or cm.shape != (num_classes, num_classes):
+        raise ValueError("num_classes must match logits and cm dimensions.")
+    if target.is_complex():
+        raise TypeError("target labels must be real class indices.")
+    if target.is_floating_point() and torch.any(target != target.round()):
+        raise ValueError("target labels must be integer class indices.")
+
+    pred = torch.argmax(logits, dim=1).to(cm.device)
+    target = target.to(device=cm.device, dtype=torch.long)
+    if target.numel() and (torch.any(target < 0) or torch.any(target >= num_classes)):
+        raise ValueError("target contains a class index outside the valid range.")
+
+    
+    for t, p in zip(target, pred):
         cm[t.long(), p.long()] += 1
     return cm
 
@@ -142,6 +220,17 @@ def metrics_from_confusion_matrix(cm, eps=1e-8):
     """
     Returns accuracy, macro precision, macro recall, macro f1 from confusion matrix.
     """
+    if not isinstance(cm, torch.Tensor):
+        cm = torch.as_tensor(cm)
+    if cm.ndim != 2 or cm.shape[0] != cm.shape[1] or cm.shape[0] == 0:
+        raise ValueError("cm must be a non-empty square matrix.")
+    if cm.is_complex():
+        raise TypeError("cm must contain real counts.")
+    if not torch.isfinite(cm).all() or torch.any(cm < 0):
+        raise ValueError("cm must contain finite, non-negative counts.")
+    if not math.isfinite(float(eps)) or eps <= 0:
+        raise ValueError("eps must be a positive finite number.")
+
     cm = cm.float()
     tp = torch.diag(cm) #[classes]
     fp = cm.sum(dim=0) - tp #[classes]

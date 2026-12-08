@@ -26,8 +26,8 @@ def ct_operator(H, W, angle_range, num_angles, geometry, **geometry_params):
         CT acquisition geometry to use. Supported geometries are:
 
         - "parallel" : Parallel-beam geometry.
-        - "fan" : Fan-beam geometry.
-        - "cone" : Cone-beam geometry.
+        - "fan" : 2D fan-beam geometry represented by a cone geometry with one detector row.
+        - "cone" : Cone-beam geometry. 
 
         The value is converted to lowercase before selecting the geometry,
         so capitalization does not matter.
@@ -58,7 +58,10 @@ def ct_operator(H, W, angle_range, num_angles, geometry, **geometry_params):
         geometry parameters are supplied for parallel geometry.
     """
 
-    for name, value in (("H", H), ("W", W), ("num_angles", num_angles)):
+    volume_depth = geometry_params.pop("volume_depth", 1)
+    detector_shape = geometry_params.pop("detector_shape", None)
+
+    for name, value in (("H", H), ("W", W), ("num_angles", num_angles), ("volume_depth", volume_depth)):
         if not isinstance(value, Integral):
             raise TypeError(f"{name} must be an integer.")
         if value <= 0:
@@ -81,8 +84,11 @@ def ct_operator(H, W, angle_range, num_angles, geometry, **geometry_params):
     if not isinstance(geometry, str):
         raise TypeError("geometry must be a string.")
 
+    #no spaces or upper case letters
     geometry = geometry.strip().lower()
     supported_geometries = {"parallel", "fan", "cone"}
+
+
     if geometry not in supported_geometries:
         choices = ", ".join(sorted(supported_geometries))
         raise ValueError(
@@ -90,29 +96,42 @@ def ct_operator(H, W, angle_range, num_angles, geometry, **geometry_params):
 
     if geometry == "parallel" and geometry_params:
         names = ", ".join(sorted(geometry_params))
-        raise ValueError(
-            "geometry_params are only accepted for 'fan' and 'cone' "
-            f"geometries; received: {names}."
-        )
+        raise ValueError( "geometry_params are only accepted for 'fan' and 'cone' " f"geometries; received: {names}.")
 
-    # Define CT volume geometry
-    vg = ts.volume(shape=(1, H, W))
+    if detector_shape is None:
+        if volume_depth > 1:
+            raise ValueError("detector_shape must be specified when volume_depth > 1.")
+        detector_shape = (1, H)
+    elif (not isinstance(detector_shape, (tuple, list)) or len(detector_shape) != 2):
+        raise ValueError("detector_shape must contain (rows, columns).")
+
+    if detector_shape is not None:
+        for size in detector_shape:
+            if isinstance(size, bool) or not isinstance(size, Integral):
+                raise TypeError("detector_shape values must be integers.")
+            if size <= 0:
+                raise ValueError("detector_shape values must be positive.")
+        detector_shape = tuple(int(size) for size in detector_shape)
+
+    if geometry == "fan" and (volume_depth != 1 or detector_shape[0] != 1):
+        raise ValueError(
+            "fan geometry requires volume_depth=1 and one detector row.")
+
+    
+
+
 
     # Define projection angles
     angles = np.linspace(start_angle, end_angle, int(num_angles), endpoint=True)    
 
-
-    # Define projection geometry
-    geometry = geometry.strip().lower() #lower case and without spaces
-
     if geometry == "parallel":
         pg = ts.parallel(angles=angles, shape=(1, int(H)))
+        # Define CT volume geometry
+        vg = ts.volume(shape=(1, H, W))
 
-    elif geometry == "cone":
-        pg = ts.cone(angles=angles, shape=(1, int(H)), **geometry_params)
-
-    elif geometry == "fan":
-        pg = ts.fan(angles=angles, shape=(1, int(H)), **geometry_params)
+    elif geometry in {"fan", "cone"}:
+        pg = ts.cone( angles=angles, shape=detector_shape, **geometry_params)
+        vg = ts.volume(shape=(volume_depth, H, W))
 
 
     # Create CT operator

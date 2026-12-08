@@ -123,3 +123,55 @@ def test_normalization_matrices_rejects_invalid_extra_dims():
             device="cpu",
             num_extra_dims=3,
         )
+
+def test_sirt_method_applies_measurement_and_image_weights():
+    x = torch.zeros(1, 1, 2, 2)
+    y = torch.ones_like(x)
+    D = torch.full_like(x, 3.0)
+    M = torch.full_like(y, 2.0)
+
+    updated, applied_update = sirt_method(
+        identity, identity, x, y, D, M, alpha=0.25
+    )
+
+    expected = torch.full_like(x, 1.5)
+    torch.testing.assert_close(applied_update, expected)
+    torch.testing.assert_close(updated, expected)
+
+
+def test_sirt_step_with_zero_residual_returns_unchanged_image():
+    x = torch.rand(2, 1, 4, 4)
+
+    updated, applied_update = sirt_step(
+        identity, identity, x, x.clone(), alpha=0.5
+    )
+
+    torch.testing.assert_close(applied_update, torch.zeros_like(x))
+    torch.testing.assert_close(updated, x)
+
+
+def test_normalization_matrices_stay_finite_when_operators_return_zero():
+    batch, height, width, angles = 2, 4, 5, 6
+
+    def zero_forward(image):
+        return image.new_zeros((batch, angles, height))
+
+    def zero_transpose(sinogram):
+        return sinogram.new_zeros((batch, height, width))
+
+    M, D = normalization_matrices(
+        zero_forward,
+        zero_transpose,
+        B=batch,
+        H=height,
+        W=width,
+        angles=angles,
+        device="cpu",
+        num_extra_dims=1,
+    )
+
+    assert torch.isfinite(M).all()
+    assert torch.isfinite(D).all()
+    # zero if the columns do not contain information
+    torch.testing.assert_close(M, torch.zeros_like(M))
+    torch.testing.assert_close(D, torch.zeros_like(D))

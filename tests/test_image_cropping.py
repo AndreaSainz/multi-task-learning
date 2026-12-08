@@ -101,3 +101,59 @@ def test_insert_crop_grad_scaled_fill_is_finite():
 
     assert torch.isfinite(grad).all()
     torch.testing.assert_close(grad[:, :, 6:34, 6:34], grad_crop)
+
+
+def test_extract_crops_preserves_channels_dtype_and_device():
+    x = torch.arange(
+        2 * 40 * 40,
+        dtype=torch.float64,
+    ).reshape(1, 2, 40, 40)
+
+    crops = extract_crops(x, centre=(20, 20))
+
+    assert crops.shape == (1, 2, 28, 28)
+    assert crops.dtype == x.dtype
+    assert crops.device == x.device
+    torch.testing.assert_close(crops, x[:, :, 6:34, 6:34])
+
+
+def test_insert_crop_grad_supports_a_different_center_per_image():
+    x = torch.ones(2, 1, 40, 40)
+    grad_crop = torch.stack([
+        torch.ones(1, 28, 28),
+        torch.full((1, 28, 28), 2.0),
+    ])
+    centres = torch.tensor([[14, 14], [26, 26]])
+
+    result = insert_crop_grad_in_image(
+        x,
+        grad_crop,
+        centres,
+        scale_param=None,
+    )
+
+    expected = torch.zeros_like(x)
+    expected[0, :, 0:28, 0:28] = grad_crop[0]
+    expected[1, :, 12:40, 12:40] = grad_crop[1]
+
+    torch.testing.assert_close(result, expected)
+
+
+def test_insert_crop_grad_scaled_fill_uses_documented_scale():
+    x = torch.ones(1, 1, 40, 40)
+    grad_crop = torch.full((1, 1, 28, 28), 2.0)
+    scale_param = 0.5
+
+    result = insert_crop_grad_in_image(
+        x,
+        grad_crop,
+        centre=(20, 20),
+        scale_param=scale_param,
+        fill_mode="scaled_x",
+    )
+
+    scale = grad_crop.norm() / (x.norm() + 1e-8)
+    expected = scale_param * x * scale
+    expected[:, :, 6:34, 6:34] = grad_crop
+
+    torch.testing.assert_close(result, expected)

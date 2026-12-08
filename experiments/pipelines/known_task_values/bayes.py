@@ -5,7 +5,13 @@ from tomosipo.torch_support import to_autograd
 import numpy as np
 import tomosipo as ts
 from torch.utils.data import DataLoader, random_split
-from multitask_ct.data.data_import import import_data
+from multitask_ct.ct.operators import ct_operator
+from multitask_ct.data.config import LoaderConfig
+from multitask_ct.data.factory import create_ct_dataset
+from multitask_ct.data.loading import create_data_loaders
+from multitask_ct.data.presets import DEFAULT_LOADER_CONFIG, MNIST_CT_60
+from dataclasses import replace
+from multitask_ct.utils.experiment_info import save_experiment_info
 from multitask_ct.models.classifier import CNNClassifier
 from multitask_ct.models.denoiser import ResUNetDenoiser
 from multitask_ct.pipelines.pipelines import inverse_only_pipeline
@@ -13,14 +19,13 @@ from multitask_ct.utils.image_cropping import extract_crops, insert_crop
 from multitask_ct.utils.image_initilization import true_images_lines
 from multitask_ct.utils.plots import images_plots, psnr_plots, ssim_plots
 from multitask_ct.utils.logger import setup_logger
-from multitask_ct.ct.operators import ct_operator
 import matplotlib
 import logging
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import os
 
-
+torch.backends.cudnn.enabled = False
 
 ###################################################################### Parameters #####################################################################
 

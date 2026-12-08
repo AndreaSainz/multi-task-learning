@@ -124,8 +124,8 @@ def insert_crop(x, crop, centre):
             f"got {tuple(crop.shape)}.")
 
     for b in range(B):
-        cy = int(centre[b, 0].item())
-        cx = int(centre[b, 1].item())
+        cy = int(centres[b, 0].item())
+        cx = int(centres[b, 1].item())
         top, bottom = cy - 14, cy + 14
         left, right = cx - 14, cx + 14
 

@@ -1,6 +1,7 @@
 import random
 from multitask_ct.utils.image_cropping import extract_crops, insert_crop
 import torch
+import numbers
 
 
 
@@ -59,7 +60,8 @@ def true_images_lines(x_true, centre_true, H, W, noise, noise_range, central_lin
     centred on the middle of the crop. When central_lines is False, the
     masked lines are selected randomly without replacement.
     """
-
+    if (isinstance(n_lines, bool) or not isinstance(n_lines, numbers.Integral) or not 0 <= n_lines <= 28):
+        raise ValueError("n_lines must be an integer between 0 and 28.")
 
     #batch size
     B = x_true.shape[0]
@@ -146,6 +148,8 @@ def true_images_pixels(x_true, centre_true, H, W, noise, noise_range, percentage
     The digit crops are extracted using extract_crops and inserted back
     into the full-size images using insert_crop.
     """
+    if ( isinstance(percentage_pixels, bool) or not isinstance(percentage_pixels, numbers.Real)  or not 0 <= percentage_pixels <= 100):
+        raise ValueError("percentage_pixels must be a number between 0 and 100.")
 
     if percentage_pixels > 1:
         percentage_pixels = percentage_pixels/100

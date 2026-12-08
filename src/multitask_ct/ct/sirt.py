@@ -55,8 +55,9 @@ def normalization_matrices(A_torch, AT_torch, B, H, W, angles, device, num_extra
     row_sums = A_torch(image)
     col_sums = AT_torch(sinogram)
 
-    M = 1.0 / torch.clamp(row_sums, min=eps)  # measurements
-    D = 1.0 / torch.clamp(col_sums, min=eps)  # image
+    # Handle division by zero: set M,D = 0 where row_sum or col_sums <= 0
+    M = torch.where( row_sums > eps, 1.0 / torch.clamp(row_sums, min=eps), torch.zeros_like(row_sums))  # measurements
+    D = torch.where( col_sums > eps, 1.0 / torch.clamp(col_sums, min=eps), torch.zeros_like(col_sums))  # image
 
     return M , D
 

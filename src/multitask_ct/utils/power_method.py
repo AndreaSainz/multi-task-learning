@@ -1,21 +1,9 @@
 import torch 
 import tomosipo as ts
 import numpy as np
-
+import math
+from numbers import Integral, Real
 ####################################### Lipschitz constant of A ###################################################
-### data
-H = 100
-W = 100
-num_angles = 60
-
-# define CT geometry
-vg = ts.volume(shape=(1,H,W))                                 # Volume
-angles = np.linspace(0, np.pi, num_angles, endpoint=True)     # Angles
-pg = ts.parallel(angles=angles, shape=(1, H))                 # Parallel beam structure
-A = ts.operator(vg,pg)
-
-
-
 
 def power_method(
     op ,
@@ -41,6 +29,13 @@ def power_method(
     operator_norm_estimate : torch.Tensor
         Estimated operator norm.
     """
+
+    if isinstance(maxiter, bool) or not isinstance(maxiter, Integral) or maxiter < 1:
+        raise ValueError("maxiter must be a positive integer.")
+    if ( isinstance(tol, bool) or not isinstance(tol, Real) or not math.isfinite(float(tol)) or tol <= 0):
+        raise ValueError("tol must be a positive finite number.")
+
+
     if device is None:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -58,6 +53,8 @@ def power_method(
         beta = torch.linalg.norm(z)
         arr = (1.0 / beta) * z
         error = torch.linalg.norm(op(arr) - beta * u)
+        if alpha == 0:
+            return alpha
         operator_norm_estimate = beta
         arr_old = arr
         i += 1
@@ -66,8 +63,20 @@ def power_method(
 
     return operator_norm_estimate
 
-operator_norm_estimate = power_method(A)
-print(f"Lipschitz constant: {operator_norm_estimate}")
+
+if __name__ == "__main__":
+    ### data
+    H = 100
+    W = 100
+    num_angles = 60
+
+    # define CT geometry
+    vg = ts.volume(shape=(1,H,W))                                 # Volume
+    angles = np.linspace(0, np.pi, num_angles, endpoint=True)     # Angles
+    pg = ts.parallel(angles=angles, shape=(1, H))                 # Parallel beam structure
+    A = ts.operator(vg,pg)
+    operator_norm_estimate = power_method(A)
+    print(f"Lipschitz constant: {operator_norm_estimate}")
 
 
 
