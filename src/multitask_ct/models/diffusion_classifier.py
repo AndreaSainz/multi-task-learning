@@ -98,46 +98,45 @@ class DiffusionClassifier(nn.Module):
         # we do not want to track gradients
         self.score_model.eval()
 
-        try:
-            with torch.inference_mode():
-                for timestep in timesteps:
-                    #random gaussian noise, different for each tiem but not for each class
-                    eps = torch.randn(images.shape, device=device, dtype=dtype,)
+        with torch.inference_mode():
+            for timestep in timesteps:
+                #random gaussian noise, different for each tiem but not for each class
+                eps = torch.randn(images.shape, device=device, dtype=dtype,)
 
-                    #from trained model
-                    alpha_bar = self.alphabar_t[timestep].to(device=device, dtype=dtype)
+                #from trained model
+                alpha_bar = self.alphabar_t[timestep].to(device=device, dtype=dtype)
 
-                    # Add noise to "clean" image
-                    x_t = (alpha_bar.sqrt() * images+ (1.0 - alpha_bar).sqrt() * eps)
+                # Add noise to "clean" image
+                x_t = (alpha_bar.sqrt() * images+ (1.0 - alpha_bar).sqrt() * eps)
 
-                    # We need a copy of the image and the noise for each class 
-                    x_by_class = (x_t.unsqueeze(0).expand(self.num_classes, -1, -1, -1, -1).reshape(self.num_classes * batch_size, *images.shape[1:]))
-                    eps_by_class = (eps.unsqueeze(0).expand(self.num_classes, -1, -1, -1, -1).reshape(self.num_classes * batch_size, *images.shape[1:]))
+                # We need a copy of the image and the noise for each class 
+                x_by_class = (x_t.unsqueeze(0).expand(self.num_classes, -1, -1, -1, -1).reshape(self.num_classes * batch_size, *images.shape[1:]))
+                eps_by_class = (eps.unsqueeze(0).expand(self.num_classes, -1, -1, -1, -1).reshape(self.num_classes * batch_size, *images.shape[1:]))
 
-                    #initialize labels
-                    labels = torch.arange(self.num_classes, device=device).repeat_interleave(batch_size)
+                #initialize labels
+                labels = torch.arange(self.num_classes, device=device).repeat_interleave(batch_size)
 
-                    
-                    # timestap starts in 0 and should be normalised (between 0 and 1)
-                    t_model = torch.full((self.num_classes * batch_size,), (timestep.item() + 1) / num_diffusion_steps, device=device, dtype=dtype)
-                    # this makes the diffussion model conditional
-                    context_mask = torch.zeros( self.num_classes * batch_size, device=device, dtype=dtype,)
+                
+                # timestap starts in 0 and should be normalised (between 0 and 1)
+                t_model = torch.full((self.num_classes * batch_size,), (timestep.item() + 1) / num_diffusion_steps, device=device, dtype=dtype)
+                # this makes the diffussion model conditional
+                context_mask = torch.zeros( self.num_classes * batch_size, device=device, dtype=dtype,)
 
-                    #predicted noise
-                    eps_hat = self.score_model(x_by_class, labels, t_model, context_mask)
+                #predicted noise
+                eps_hat = self.score_model(x_by_class, labels, t_model, context_mask)
 
-                    # validation to check shapes
-                    if eps_hat.shape != eps_by_class.shape:
-                        raise ValueError( "score_model should give the output as x_t; " f"returned {tuple(eps_hat.shape)}.")
+                # validation to check shapes
+                if eps_hat.shape != eps_by_class.shape:
+                    raise ValueError( "score_model should give the output as x_t; " f"returned {tuple(eps_hat.shape)}.")
 
-                    # Mean Square Error for all classes
-                    errors = (eps_hat - eps_by_class).square()
-                    errors = errors.flatten(start_dim=1).sum(dim=1)
-                    errors = errors.reshape(self.num_classes, batch_size).T
+                # Mean Square Error for all classes
+                errors = (eps_hat - eps_by_class).square()
+                errors = errors.flatten(start_dim=1).sum(dim=1)
+                errors = errors.reshape(self.num_classes, batch_size).T
 
-                    error_sum += errors
+                error_sum += errors
 
-        
+    
 
         mean_error = error_sum / self.num_trials
 
