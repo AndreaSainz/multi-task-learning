@@ -13,9 +13,10 @@ from multitask_ct.utils.image_cropping import extract_crops, insert_crop_grad_in
 
 
 def nfs_grad(crop_x, digit, mu_model):
-    """
-    Compute the gradient of the log-density predicted by a normalizing flow
-    model with respect to the input crop.
+    """Compute the gradient of the negative log-likelihood with respect to
+    the input image crop.
+
+    ``mu_model`` must return one negative log-likelihood value per sample.
 
     Parameters
     ----------
@@ -74,6 +75,11 @@ def cdm_grad(crop_x, digit, t, t_input, context_mask, fixed_noise, sqrtab, sqrtm
         digit : torch.Tensor
             Tensor containing the digit labels corresponding to each crop.
 
+        t : torch.Tensor
+        Integer diffusion timestep indices with shape (B,), one index
+        for each crop. Each value must be a valid index into sqrtab and
+        sqrtmab.
+
         t_input : torch.Tensor
             Diffusion timestep input used to condition the score model.
 
@@ -82,7 +88,7 @@ def cdm_grad(crop_x, digit, t, t_input, context_mask, fixed_noise, sqrtab, sqrtm
             score model.
 
         fixed_noise : torch.Tensor
-            Fixed Gaussian noise used to construct the noisy diffusion sample.
+            Gaussian noise with the same shape as crop_x.
 
         sqrtab : torch.Tensor
             Square root of the cumulative product of the diffusion coefficients,
@@ -108,7 +114,10 @@ def cdm_grad(crop_x, digit, t, t_input, context_mask, fixed_noise, sqrtab, sqrtm
     The score model evaluation is performed without gradient tracking.
     """
     
+
     B = crop_x.shape[0]
+    if not torch.is_tensor(t) or t.shape != (B,):
+        raise ValueError(f"t must have shape ({B},), one timestep per crop.")
 
     if digit.ndim > 1:
         digit_class = digit.argmax(dim=1).long()
@@ -177,7 +186,13 @@ def bayes_grad(crop_x, digit, mode, gamma, class_model, den_model):
     returned.
     """
 
+    if not isinstance(mode, str):
+        raise TypeError("mode must be a string.")
 
+    mode = mode.strip().lower()
+    if mode not in {"both", "class", "deno"}:
+        raise ValueError("mode must be 'both', 'class', or 'deno'.")
+        
     grad_classi = 0.0
     grad_deno = 0.0
 
@@ -211,7 +226,8 @@ def bayes_grad(crop_x, digit, mode, gamma, class_model, den_model):
 
 
 
-def update_case(x, y, A_torch, AT_torch, centre, digit, alpha, gamma, prior_gradient_noise_std, mode, if_sirt, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters):
+def update_case(x, y, A_torch, AT_torch, centre, digit, alpha, gamma, prior_gradient_noise_std, mode, 
+            if_sirt, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters):
     """
     Perform one reconstruction update consisting of an optional SIRT step
     followed by a regularization gradient step.
@@ -358,6 +374,8 @@ def update_case(x, y, A_torch, AT_torch, centre, digit, alpha, gamma, prior_grad
         if mode == "none":
             return x.clamp(0, 1), step_data
 
+    # x in the correct range
+    x.clamp(0, 1)
 
     # extracting crops
     crop_x = extract_crops(x, centre).detach().requires_grad_(True)

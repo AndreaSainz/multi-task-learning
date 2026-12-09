@@ -1,12 +1,15 @@
-from types import SimpleNamespace
-
+import numpy as np
 import pytest
 import torch
+import multitask_ct.data.factory as factory_module
 from torch.utils.data import Dataset
-
 from multitask_ct.data.config import DatasetConfig, LoaderConfig
+from types import SimpleNamespace
 from multitask_ct.data.factory import create_ct_dataset
-from multitask_ct.data.loading import create_data_loaders
+from multitask_ct.data.loading import (
+    _select_stratified,
+    create_data_loaders,
+)
 
 
 class TinyCTDataset(Dataset):
@@ -104,24 +107,30 @@ def test_test_dataset_returns_one_loader():
 
 
 @pytest.mark.parametrize(
-    "config",
+    "config_values",
     [
-        LoaderConfig(batch_size=0),
-        LoaderConfig(batch_size=-1),
-        LoaderConfig(sample_count=0),
-        LoaderConfig(sample_count=1000),
-        LoaderConfig(validation_count=-1),
+        {"batch_size": 0},
+        {"batch_size": -1},
+        {"sample_count": 0},
+        {"validation_count": -1},
     ],
 )
-def test_loader_rejects_invalid_counts(config):
-    dataset = TinyCTDataset(training=True)
+def test_loader_config_rejects_invalid_values(config_values):
+    with pytest.raises(ValueError):
+        LoaderConfig(**config_values)
+
+def test_create_data_loaders_rejects_sample_count_larger_than_dataset():
+    dataset = TinyCTDataset(training=True, n=60)
+    config = LoaderConfig(batch_size=4, sample_count=1000)
 
     with pytest.raises(ValueError):
         create_data_loaders(dataset, config)
 
 
+
+
 def test_factory_maps_config_to_dataset_arguments(monkeypatch):
-    import multitask_ct.data.factory as factory_module
+    
 
     captured = {}
 
@@ -136,7 +145,7 @@ def test_factory_maps_config_to_dataset_arguments(monkeypatch):
         split="test",
         dimension=(40, 50),
         num_angles=12,
-        sigma=0.2,
+        sinogram_noise_std=0.2,
         max_len=7,
         device="cpu",
     )
@@ -150,3 +159,57 @@ def test_factory_maps_config_to_dataset_arguments(monkeypatch):
     assert captured["num_angles"] == 12
     assert captured["max_len"] == 7
     assert captured["A"] == "fake-operator"
+
+
+
+
+
+def test_select_stratified_preserves_class_balance_and_is_reproducible():
+    labels = np.arange(120) % 6
+    indices = np.arange(120)
+
+    selected, remaining = _select_stratified(
+        indices, labels, count=60, seed=17
+    )
+    selected_again, remaining_again = _select_stratified(
+        indices, labels, count=60, seed=17
+    )
+
+    assert len(selected) == 60
+    assert len(remaining) == 60
+    assert set(selected).isdisjoint(set(remaining))
+
+    # Hay 6 clases con 20 ejemplos cada una. Al seleccionar la mitad,
+    # deben quedar 10 ejemplos de cada clase en cada grupo.
+    np.testing.assert_array_equal(
+        np.bincount(labels[selected], minlength=6),
+        np.full(6, 10),
+    )
+    np.testing.assert_array_equal(
+        np.bincount(labels[remaining], minlength=6),
+        np.full(6, 10),
+    )
+    np.testing.assert_array_equal(selected, selected_again)
+    np.testing.assert_array_equal(remaining, remaining_again)
+
+
+@pytest.mark.parametrize("count", [None, 120])
+def test_select_stratified_selects_every_index_when_count_is_none_or_full(count):
+    indices = np.arange(120)
+    labels = np.arange(120) % 6
+
+    selected, remaining = _select_stratified(
+        indices, labels, count=count, seed=17
+    )
+
+    np.testing.assert_array_equal(selected, indices)
+    assert remaining.size == 0
+
+
+@pytest.mark.parametrize("count", [0, -1, 121])
+def test_select_stratified_rejects_invalid_count(count):
+    indices = np.arange(120)
+    labels = np.arange(120) % 6
+
+    with pytest.raises(ValueError):
+        _select_stratified(indices, labels, count=count, seed=17)

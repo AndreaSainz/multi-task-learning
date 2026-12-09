@@ -14,7 +14,9 @@ import os
 
 
     
-def inverse_gradient_only_pipeline(y, x, A_torch, AT_torch, alpha, gamma, prior_gradient_noise_std, R_ini, R_min, R_max, I, decay_iters, H, W, x_true, centre_true, digit_true, regularizer, batch_id, results_dir, name, accelerator, verbose_images, verbose_metrics, verbose_convergence, verbose_gradient, logger, **parameters):
+def inverse_gradient_only_pipeline(y, x, A_torch, AT_torch, alpha, gamma, prior_gradient_noise_std, R_ini, R_min, R_max, I, decay_iters, 
+                                    H, W, x_true, centre_true, digit_true, regularizer, batch_id, results_dir, name, accelerator, verbose_images, 
+                                    verbose_metrics, verbose_convergence, verbose_gradient, logger, **parameters):
     """
     Perform iterative image reconstruction using SIRT initialization followed
     by gradient-based regularization.
@@ -213,7 +215,21 @@ def inverse_gradient_only_pipeline(y, x, A_torch, AT_torch, alpha, gamma, prior_
     are not used as inputs to the reconstruction updates.
     """
 
+    if not isinstance(regularizer, str):
+        raise TypeError("regularizer must be a string.")
+
     regularizer = regularizer.strip().lower()
+    if regularizer not in {"nf", "cdm", "bayes"}:
+        raise ValueError("regularizer must be 'nf', 'cdm', or 'bayes'.")
+    
+    for name, value in { "R_ini": R_ini, "R_min": R_min, "R_max": R_max, "I": I, "decay_iters": decay_iters}.items():
+        if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+            raise TypeError(f"{name} must be an integer.")
+        if value < 0:
+            raise ValueError(f"{name} must be non-negative.")
+
+    if R_min > R_max:
+        raise ValueError("R_min must not be greater than R_max.")
 
 
     # initilizing pipeline variables
@@ -269,6 +285,15 @@ def inverse_gradient_only_pipeline(y, x, A_torch, AT_torch, alpha, gamma, prior_
         plt.legend()
         plt.savefig(os.path.join(results_dir, f"{batch_id}_initial_dx_norm_batch0_{name}.png"), dpi=300, bbox_inches="tight")
         plt.close()
+
+    # copying x for all the cases (based in regularizer)
+    x = x.clamp(0,1)
+    x_both = x.clone()
+
+
+    if regularizer == "bayes":
+        x_class = x.clone()
+        x_deno = x.clone()
 
 
     # Metrics after the initialization with SIRT (equi to I = -1, with R_ini steps)
@@ -333,18 +358,6 @@ def inverse_gradient_only_pipeline(y, x, A_torch, AT_torch, alpha, gamma, prior_
         psnr_entry["psnr_x_deno_crop"] = psnr_x_init_crop.detach().cpu()
 
     psnr_history.append(psnr_entry)
-
-    
-
-
-    # copying x for all the cases (based in regularizer)
-    x = x.clamp(0,1)
-    x_both = x.clone()
-
-
-    if regularizer == "bayes":
-        x_class = x.clone()
-        x_deno = x.clone()
 
 
 

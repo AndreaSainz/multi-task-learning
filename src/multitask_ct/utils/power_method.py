@@ -48,13 +48,14 @@ def power_method(
         # very verbose and inefficient for now
         omega = op(arr_old)
         alpha = torch.linalg.norm(omega)
+        if alpha == 0:
+            return alpha
+
         u = (1.0 / alpha) * omega
         z = op.T(u)
         beta = torch.linalg.norm(z)
         arr = (1.0 / beta) * z
         error = torch.linalg.norm(op(arr) - beta * u)
-        if alpha == 0:
-            return alpha
         operator_norm_estimate = beta
         arr_old = arr
         i += 1

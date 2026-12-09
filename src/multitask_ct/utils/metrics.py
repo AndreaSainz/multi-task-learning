@@ -188,14 +188,17 @@ def update_confusion_matrix(cm, logits, target, num_classes=10):
     logits: (B, C)
     target: (B,)
     """
-    pred = torch.argmax(logits, dim=1)
+    
 
     if cm.ndim != 2 or cm.shape[0] != cm.shape[1] or cm.shape[0] == 0:
         raise ValueError("cm must be a non-empty square matrix.")
     if logits.ndim != 2:
         raise ValueError("logits must have shape (B, num_classes).")
 
+    pred = torch.argmax(logits, dim=1)
     target = target.reshape(-1)
+
+    
     if logits.shape[0] != target.numel():
         raise ValueError("logits and target must contain the same number of samples.")
     if logits.shape[1] != num_classes or cm.shape != (num_classes, num_classes):
@@ -257,6 +260,14 @@ def compute_metric_classifier(pred, target, num_classes=10):
     """
     Computes macro-averaged precision, recall F1-score and accuracy.
     """
+    if pred.ndim != 2:
+        raise ValueError("pred must have shape (B, num_classes).")
+
+    if target.ndim != 1:
+        raise ValueError("target must have shape (B,).")
+
+    if pred.shape[0] != target.shape[0]:
+        raise ValueError("pred and target must contain the same number of samples.")
 
     # Predicted class labels
     pred_labels = torch.argmax(pred, dim=1)

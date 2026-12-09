@@ -57,7 +57,7 @@ logger = setup_logger(log_dir, name, accelerator = accelerator)
 
 # dataloaders
 dataset = create_ct_dataset(A, data_config)
-train_dataloader = create_data_loaders( dataset, loader_config, logger=logger, is_main_process=accelerator.is_main_process,)
+train_dataloader = create_data_loaders(dataset, loader_config, logger=logger, is_main_process=accelerator.is_main_process,)
 
 
 ### training parameters

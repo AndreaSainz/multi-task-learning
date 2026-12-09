@@ -8,6 +8,7 @@ import torch
 from tqdm import tqdm
 from torch.utils.data import Dataset
 
+
 def save_sirt_dataset(dataloader, save_path):
     """Save SIRT reconstructions, labels, and iteration metadata from a loader.
     
@@ -56,8 +57,12 @@ def save_sirt_dataset(dataloader, save_path):
 
             all_images.append(sample_images)
             all_labels.append(labels[sample_idx].cpu())
-            all_iterations.append(iterations)
+            if isinstance(iterations, (list, tuple)):
+                sample_iterations = [iteration[sample_idx].item() for iteration in iterations]
+            else:
+                sample_iterations = [iterations[sample_idx].item()]
 
+            all_iterations.append(sample_iterations)
     all_labels = torch.stack(all_labels)
 
     torch.save( { "images": all_images, "labels": all_labels, "iterations": all_iterations}, save_path)
@@ -154,12 +159,10 @@ class SIRTDataset(Dataset):
             return {
                 "sirt_reconstructions": image,
                 "label": self.labels[idx],
-                "iteration_normalized": self.iterations[idx]
-            }
+                "iteration_normalized": self.iterations[idx]}
 
         else:
 
             return {
                 "sirt_reconstructions": image,
-                "label": self.labels[idx]
-            }
+                "label": self.labels[idx]}

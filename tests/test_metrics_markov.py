@@ -77,7 +77,14 @@ def test_confusion_matrix_accumulates_true_rows_predicted_columns():
     ])
     torch.testing.assert_close(cm, expected)
 
+def test_update_confusion_matrix_rejects_logits_without_class_dimension():
+    cm = torch.zeros(2, 2, dtype=torch.long)
+    logits = torch.tensor([0.2, 0.8])
+    target = torch.tensor([1])
 
+    with pytest.raises(ValueError, match="logits must have shape"):
+        update_confusion_matrix(cm, logits, target, num_classes=2)
+        
 def test_metrics_from_confusion_matrix_known_values():
     cm = torch.tensor([
         [2, 0],
@@ -111,6 +118,16 @@ def test_compute_metric_classifier_returns_expected_macro_metrics():
     assert result["recall"] == pytest.approx(5 / 6)
     assert result["f1"] == pytest.approx(7 / 9)
 
+
+def test_compute_metric_classifier_rejects_column_vector_targets():
+    logits = torch.tensor([
+        [5.0, 0.0],
+        [0.0, 5.0],
+    ])
+    target = torch.tensor([[0], [1]])
+
+    with pytest.raises(ValueError, match=r"target must have shape \(B,\)"):
+        compute_metric_classifier(logits, target, num_classes=2)
 
 def test_transition_matrix_rows_sum_to_one():
     matrix = build_transition_matrix(rho=0.2, num_classes=5)

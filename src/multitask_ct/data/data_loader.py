@@ -15,6 +15,7 @@ import numpy as np
 import tomosipo as ts
 import random
 import torch
+import math
 
 
 
@@ -104,8 +105,10 @@ class CTDataset(Dataset):
         # checking image_noise_std is valid 
         if noisy_images:
             if isinstance(image_noise_std, (int, float)):
+                if not math.isfinite(image_noise_std):
+                    raise ValueError("image_noise_std must be finite and not NaN.")
                 if image_noise_std < 0:
-                    raise ValueError("image_noise_std must be non-negative")
+                    raise ValueError("image_noise_std must be non-negative.")
 
             elif isinstance(image_noise_std, (tuple, list)):
                 if len(image_noise_std) != 2:
@@ -127,6 +130,9 @@ class CTDataset(Dataset):
 
         #checking sirt_iterations is a valid value
         if sirt_images:
+            if isinstance(sirt_iterations, bool):
+                raise TypeError("sirt_iterations must be an integer or a list of integers.")
+
             if isinstance(sirt_iterations, int):
                 if sirt_iterations < 1:
                     raise ValueError("sirt_iterations must be positive")
@@ -142,6 +148,15 @@ class CTDataset(Dataset):
             else:
                 raise TypeError("Use a interger or a list")
 
+        if sirt_images and isinstance(sirt_iterations, list):
+            sirt_iterations = sorted(sirt_iterations)
+
+        if max_len is not None:
+            if isinstance(max_len, bool) or not isinstance(max_len, int):
+                raise TypeError("max_len must be None or a non-negative integer.")
+            if max_len < 0:
+                raise ValueError("max_len must be non-negative.")
+                
         # for models training (noisy or sirt images)
         self.noisy_images = noisy_images
         self.image_noise_std = image_noise_std
@@ -209,6 +224,9 @@ class CTDataset(Dataset):
             The normalized tensor and the maximum value used for scaling."""
         # calculatin max from tensor
         max_val = tensor.max()
+
+        if max_val == 0:
+            return torch.zeros_like(tensor), max_val
 
         #Normalising
         norm = tensor  / max_val 
@@ -305,17 +323,7 @@ class CTDataset(Dataset):
 
         ###### ESTO ESTA SIN IMPLEMENTAR #####
         if self.cut:
-            # poistion of the top-left corner of mnist
-            x = torch.randint(0, self.H, (1,), generator=g, device=self.device).item()
-            y = torch.randint(0, self.W, (1,), generator=g, device=self.device).item()
-
-
-            #place the mnist number on the new image
-            im_prim[:, x:x+h, y:y+w] = img
-
-            #calculate the coordinates of the mnist image on the new canvas
-            center = (x+round(h/2),y+round(w/2))
-
+            raise ("This modality is not implemented yet. Please select cut = False.")
         else: 
             # poistion of the top-left corner of mnist
             x = torch.randint(0, self.H - h + 1, (1,), generator=g, device=self.device).item()
@@ -349,7 +357,9 @@ class CTDataset(Dataset):
         dict[str, object]
             When noisy_images is enabled, noisy_ground_truth_image and sampled_image_noise_std are
             returned. Otherwise, when sirt_images is enabled, the sample also
-            contains sirt_reconstructions and iteration_normalized."""
+            contains sirt_reconstructions and iteration_normalized.
+        """
+
         sampled_image_noise_std = 0.0
         iteration_normalized = None
 
@@ -379,7 +389,7 @@ class CTDataset(Dataset):
         if self.noisy_images:
             #if image_noise_std is a list, we randomdly select a noise level 
             if isinstance(self.image_noise_std, (tuple, list)):
-                sampled_image_noise_std = torch.empty(1).uniform_(self.image_noise_std[0],self.image_noise_std[1]).item()
+                sampled_image_noise_std = torch.empty(1).uniform_(self.image_noise_std[0], self.image_noise_std[1]).item()
             else:
                 # if sampled_image_noise_std is a number all images have the same gaussian noise
                 sampled_image_noise_std = float(self.image_noise_std)
@@ -391,7 +401,7 @@ class CTDataset(Dataset):
             return {
                 'mnist_image': img,
                 'noisy_ground_truth_image': noisy_ground_truth_small,
-                "image_noise_std": image_noise_std,
+                "sampled_image_noise_std": sampled_image_noise_std,
                 'ground_truth_small': ground_truth_small,
                 'noisy_sinogram': noisy_sino,
                 'ground_truth_image': im_prim,
@@ -402,9 +412,10 @@ class CTDataset(Dataset):
 
         # sirt image
         if self.sirt_images:
-            #if sirt_iterations is a tuple/list we should return the iteration and  
+            #if sirt_iterations is a tuple/list we should return the iteration and  the image
             x = torch.zeros(1, self.H, self.W, device=self.device)
             sirt_recon = []
+
             if isinstance(self.sirt_iterations, int):
                 iters = self.sirt_iterations
                 iteration_normalized = 1.0
@@ -412,7 +423,7 @@ class CTDataset(Dataset):
 
             elif isinstance(self.sirt_iterations, list):
                 iters = max(self.sirt_iterations)
-                iteration_normalized = [ i / iters for i in self.sirt_iterations]
+                iteration_normalized = [i / iters for i in self.sirt_iterations]
                 save_iterations = list(self.sirt_iterations)
 
             elif isinstance(self.sirt_iterations, tuple):
@@ -484,3 +495,4 @@ class FashionMnistDataset(CTDataset):
         """Initialize CTDataset with dataset_name fixed to "fashion_mnist"."""
         kwargs["dataset_name"] = "fashion_mnist"
         super().__init__(*args, **kwargs)
+

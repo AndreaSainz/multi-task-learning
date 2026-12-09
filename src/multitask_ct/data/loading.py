@@ -40,7 +40,7 @@ def _select_stratified(indices, labels, count, seed):
     return selected, remaining
 
 
-def create_data_loaders( dataset, config: LoaderConfig, *, logger=None, is_main_process=True):
+def create_data_loaders(dataset, config: LoaderConfig, *, logger=None, is_main_process=True):
     """Create a stratified loader, and optionally a validation loader.
 
     Training datasets can produce separate training and validation loaders.
@@ -89,26 +89,21 @@ def create_data_loaders( dataset, config: LoaderConfig, *, logger=None, is_main_
         if train_count is None:
             train_count = len(indices) - validation_count
 
-        train_indices, remaining = _select_stratified(
-            indices, labels, train_count, config.seed
-        )
-        validation_indices, _ = _select_stratified(
-            remaining, labels, validation_count, config.seed
-        )
+        # selec indices for training and validation
+        train_indices, remaining = _select_stratified(indices, labels, train_count, config.seed)
+        validation_indices, _ = _select_stratified(remaining, labels, validation_count, config.seed)
 
         train_loader = DataLoader(
             Subset(dataset, train_indices),
             batch_size=config.batch_size,
             shuffle=config.shuffle,
             num_workers=config.num_workers,
-            generator=torch.Generator().manual_seed(config.seed),
-        )
+            generator=torch.Generator().manual_seed(config.seed))
         validation_loader = DataLoader(
             Subset(dataset, validation_indices),
             batch_size=config.batch_size,
             shuffle=False,
-            num_workers=config.num_workers,
-        )
+            num_workers=config.num_workers)
 
         if logger is not None and is_main_process:
             counts = np.bincount(labels[train_indices], minlength=10)
