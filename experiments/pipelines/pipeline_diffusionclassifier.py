@@ -41,7 +41,7 @@ CHECKPOINT_PATH = Path("checkpoints/diffusion_model/model_39.pth")
 
 NUM_CLASSES = 10
 N_FEAT = 128
-NUM_TRIALS = 4
+NUM_TRIALS = 32
 TEMPERATURE = 1.0
 IMAGE_NOISE_STD = 0.1
 BATCH_SIZE = 32
@@ -180,7 +180,7 @@ def main():
         MNIST_CT_60,
         split="test",
         dimension=(28, 28),
-        max_len=500,
+        #max_len=500,
         seed=SEED,
         device=str(DEVICE),
         noisy_images=True,
