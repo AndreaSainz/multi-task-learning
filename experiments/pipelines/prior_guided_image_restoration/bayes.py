@@ -37,7 +37,7 @@ device = accelerator.device
 loader_config = DEFAULT_LOADER_CONFIG
 
 # dataset generation (sinograms)
-data_config = replace( MNIST_CT_60, device=str(device) )
+data_config = replace( MNIST_CT_60, split="test", device=str(device) )
 H, W = data_config.dimension
 batch_size = loader_config.batch_size
 save_batch_id = 0
