@@ -3,9 +3,39 @@ import torch.nn as nn
 
 
 class DiffusionClassifier(nn.Module):
-    """Classifier using a Conditional Diffusion Model"""
+    """Estimate class probabilities with a conditional diffusion model.
+
+    For each input image, the classifier adds noise at several diffusion
+    timesteps and asks the conditional score model to predict that noise
+    under each candidate class. It averages the squared prediction errors
+    and converts their negatives into a probability distribution with softmax.
+
+    This class does not train the score model. Its probabilities are
+    approximate and are not calibrated automatically.
+    """
 
     def __init__( self, score_model, alphabar_t, *, num_classes=10, num_trials=32, temperature=1):
+        """Initialize the diffusion-based classifier.
+
+        Args:
+            score_model: Trained conditional diffusion model. It must accept
+                ``(x_t, labels, normalized_timesteps, context_mask)`` and
+                return a noise prediction with the same shape as ``x_t``.
+            alphabar_t: One-dimensional diffusion schedule with ``T + 1``
+                entries. The classifier uses it to construct noisy inputs.
+            num_classes: Number of candidate classes. Labels are the integer
+                indices from ``0`` to ``num_classes - 1``.
+            num_trials: Number of diffusion timesteps used to estimate the
+                noise-prediction error. The timesteps are evenly spaced.
+            temperature: Positive softmax temperature. Larger values produce
+                a flatter probability distribution; smaller values produce
+                a sharper one. It is not fitted automatically.
+
+        Raises:
+            ValueError: If ``temperature`` is not positive, ``num_classes``
+                is less than two, or ``num_trials`` is not positive.
+        """
+
         super().__init__()
 
         if temperature <= 0:
@@ -25,7 +55,28 @@ class DiffusionClassifier(nn.Module):
         self.register_buffer( "alphabar_t", torch.as_tensor(alphabar_t, dtype=torch.float32).detach().clone())
 
     def forward(self, images):
-        """Give scores [batch, num_classes]; bigger is better."""
+        """Estimate class probabilities for a batch of images.
+
+        The same noisy image and Gaussian noise are used to evaluate every
+        candidate class within each trial. The classifier averages the squared
+        noise-prediction errors across trials, negates and scales them by the
+        temperature, then applies softmax.
+
+        Args:
+            images: Image batch with shape ``(batch_size, channels, height, width)``.
+
+        Returns:
+            Tensor of shape ``(batch_size, num_classes)``. Each row contains
+            non-negative class probabilities that sum to one.
+
+        Raises:
+            ValueError: If ``images`` is not a non-empty 4D tensor, the diffusion
+                schedule is too short, or the score model returns an invalid shape.
+
+        Note:
+            The score model is put in evaluation mode and inference mode is used.
+        """
+
         if images.ndim != 4:
             raise ValueError(f"Images shape should be (B, C, H, W); received {tuple(images.shape)}.")
         if images.shape[0] == 0:
@@ -97,4 +148,13 @@ class DiffusionClassifier(nn.Module):
 
     @torch.inference_mode()
     def predict(self, images):
+        """Return the most likely class index for each image.
+
+        Args:
+            images: Image batch with shape ``(batch_size, channels, height, width)``.
+
+        Returns:
+            Tensor of shape ``(batch_size,)`` containing the index of the
+            highest-probability class for each image.
+        """
         return self(images).argmax(dim=1)
