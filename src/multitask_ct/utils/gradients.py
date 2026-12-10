@@ -63,55 +63,70 @@ def nfs_grad(crop_x, digit, mu_model):
 
 
 def cdm_grad(crop_x, digit, t, t_input, context_mask, fixed_noise, sqrtab, sqrtmab, score_model):
-    """
-    Compute the score-based gradient of a conditional diffusion model
-    with respect to the input crop.
+    def cdm_grad(crop_x, digit, t, t_input, context_mask, fixed_noise,
+             sqrtab, sqrtmab, score_model):
+    """Estimate a diffusion-based regularization gradient for image crops.
+
+    The current crop is artificially noised at the selected diffusion timestep.
+    The score model predicts the added noise, which is converted into a score
+    estimate and mapped back to the input crop using the chain rule.
+
+    This function is experimental. Its gradient is an approximation to the
+    gradient of a noisy-density surrogate, not an exact gradient of the clean
+    image prior or of the posterior reconstruction objective.
+
+    Known limitations
+    -----------------
+    1. **Distribution mismatch:** During training, the score model sees noisy
+       samples obtained from clean data. Here, it is queried with noisy versions
+       of current reconstructions, which may contain CT noise or artifacts and
+       therefore may not follow the training distribution at this timestep.
+
+    2. **Unreliable score estimates:** Because of this mismatch, the score model
+       may be evaluated out of distribution. Its predicted noise, and thus the
+       resulting gradient, may be inaccurate.
+
+    3. **Surrogate objective:** The chain-rule factor maps the score estimate
+       back to the current crop, but this only gives the gradient of a noisy
+       density surrogate if the score estimate is accurate at the queried
+       sample. It does not make the result the exact gradient of the clean-data
+       prior or of the CT posterior.
+
+    4. **Noise and timestep sampling:** A single noise realization and timestep
+       produce a stochastic estimate. Averaging over several realizations or
+       timesteps can reduce sampling variability, but it does not resolve the
+       distribution mismatch above.
+
+    This function may be deprecated if a better-founded diffusion-based
+    reconstruction method is adopted.
 
     Parameters
     ----------
-        crop_x : torch.Tensor
-            Batch of input image crops with shape (B, 1, H, W).
-
-        digit : torch.Tensor
-            Tensor containing the digit labels corresponding to each crop.
-
-        t : torch.Tensor
-        Integer diffusion timestep indices with shape (B,), one index
-        for each crop. Each value must be a valid index into sqrtab and
-        sqrtmab.
-
-        t_input : torch.Tensor
-            Diffusion timestep input used to condition the score model.
-
-        context_mask : torch.Tensor
-            Mask controlling the conditioning information provided to the
-            score model.
-
-        fixed_noise : torch.Tensor
-            Gaussian noise with the same shape as crop_x.
-
-        sqrtab : torch.Tensor
-            Square root of the cumulative product of the diffusion coefficients,
-            indexed by the diffusion timestep.
-
-        sqrtmab : torch.Tensor
-            Square root of one minus the cumulative product of the diffusion
-            coefficients, indexed by the diffusion timestep.
+    crop_x : torch.Tensor
+        Current image crops with shape (B, 1, H, W).
+    digit : torch.Tensor
+        Class labels for the crops.
+    t : torch.Tensor
+        Diffusion timestep indices with shape (B,).
+    t_input : torch.Tensor
+        Timestep input expected by the score model.
+    context_mask : torch.Tensor
+        Conditioning mask expected by the score model.
+    fixed_noise : torch.Tensor
+        Noise used to construct the artificially noised crops. It must have the
+        same shape as ``crop_x``.
+    sqrtab : torch.Tensor
+        Square root of the cumulative product of diffusion coefficients.
+    sqrtmab : torch.Tensor
+        Square root of one minus the cumulative product of diffusion
+        coefficients.
+    score_model : torch.nn.Module
+        Conditional diffusion model that predicts the added noise.
 
     Returns
     -------
     torch.Tensor
-        Score-based gradient tensor with the same shape as crop_x.
-
-    Notes
-    -----
-    The noisy diffusion sample is constructed from crop_x and fixed_noise
-    using the diffusion coefficients at the selected timestep. The
-    conditional diffusion model is then used to predict the noise component.
-    The predicted noise is converted into a score estimate, which is
-    negated to obtain the gradient used for the reconstruction update.
-
-    The score model evaluation is performed without gradient tracking.
+        Approximate regularization gradient with the same shape as ``crop_x``.
     """
     
 
@@ -227,7 +242,7 @@ def bayes_grad(crop_x, digit, mode, gamma, class_model, den_model):
 
 
 def update_case(x, y, A_torch, AT_torch, centre, digit, alpha, gamma, prior_gradient_noise_std, mode, 
-            if_sirt, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, **parameters):
+            if_sirt, i, r, batch_id, regularizer, results_dir, name, verbose_gradient, accelerator, logger,**parameters):
     """
     Perform one reconstruction update consisting of an optional SIRT step
     followed by a regularization gradient step.
@@ -375,7 +390,7 @@ def update_case(x, y, A_torch, AT_torch, centre, digit, alpha, gamma, prior_grad
             return x.clamp(0, 1), step_data
 
     # x in the correct range
-    x.clamp(0, 1)
+    x = x.clamp(0.0, 1.0)
 
     # extracting crops
     crop_x = extract_crops(x, centre).detach().requires_grad_(True)
@@ -534,5 +549,3 @@ def score_centers_bayes(
         return map_x, digit_map
 
     return map_x
-
-
