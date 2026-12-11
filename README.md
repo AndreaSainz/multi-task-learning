@@ -115,22 +115,19 @@ operator = ct_operator(
     W=100,
     angle_range=(0.0, np.pi),
     num_angles=60,
-    geometry="parallel",
-)
+    geometry="parallel")
 
 dataset = create_ct_dataset(
     operator,
     DatasetConfig(
         dataset_name="mnist",
-        split="train",
+        split="test",
         dimension=(100, 100),
         num_angles=60,
         sinogram_noise_std=0.1,
         i_0=10**5,
         max_len=1000,
-        device="cpu",
-    ),
-)
+        device="cpu"))
 
 loader = create_data_loaders(
     dataset,
@@ -138,9 +135,7 @@ loader = create_data_loaders(
         batch_size=4,
         sample_count=32,
         seed=42,
-        shuffle=False,
-    ),
-)
+        shuffle=False))
 
 batch = next(iter(loader))
 print(batch.keys())

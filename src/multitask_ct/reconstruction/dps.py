@@ -49,8 +49,8 @@ def _image_batch_shape(image_shape, batch_size):
 # * in the parameters is to call parameter by name no by position, because there are many parameters to not mess up
 
 #one step of DPS. This function is necessary because in the whole pipeline we might need to stop DPS i an iteration to recalculate the values of the tasks
-def dps_step( x_t, timestep, y, digit_class, *, score_model, context_mask, alpha_t, beta_t, alphabar_t, sqrtab, sqrtmab, A_torch, AT_torch, 
-    D, M, zeta, diffusion_step_noise_scale, num_diffusion_steps, noise=None):
+def dps_step(x_t, timestep, y, digit_class, *, score_model, context_mask, alpha_t, beta_t, alphabar_t, sqrtab, sqrtmab, A_torch, AT_torch, 
+    iter_sirt, D, M, zeta, diffusion_step_noise_scale, num_diffusion_steps, noise=None):
     """Perform one reverse diffusion step with an SIRT data-consistency update.
 
     ``noise`` can be supplied to make the step deterministic, which is useful
@@ -81,6 +81,7 @@ def dps_step( x_t, timestep, y, digit_class, *, score_model, context_mask, alpha
     # differentiate through the model.
     with torch.no_grad():
         eps_hat = score_model(x_t, digit_class, t_input, context_mask)
+        score_value = - eps_hat / sqrtmab[timestep]
 
     if eps_hat.shape != x_t.shape:
         raise ValueError( "score_model must return a tensor with the same shape as x_t; " f"got {tuple(eps_hat.shape)} and {tuple(x_t.shape)}.")
@@ -93,15 +94,16 @@ def dps_step( x_t, timestep, y, digit_class, *, score_model, context_mask, alpha
 
     # one step DPS 
     # new image based on the diffusion process (clean image).  Estimate the clean image x_0 from the predicted noise
-    x_0 = (x + (1-alphabar_t[timestep])*score_value)/sqrtab[timestep]
+    x_0 = (x_t + (1-alphabar_t[timestep])*score_value)/sqrtab[timestep]
 
     if timestep > 0:
         alpha_bar_prev = alphabar_t[timestep - 1]
     else:
         alpha_bar_prev = torch.ones_like(alpha_bar)
 
+
     # random noise (same size as images)
-    z = torch.randn_like(x)
+    z = torch.randn_like(x_t)
 
     # posterior mean (last value of diffusion_step_noise_scale should be 0)
     # DDPM posterior mean for the transition x_t -> x_{t-1}.
@@ -126,7 +128,7 @@ def dps_step( x_t, timestep, y, digit_class, *, score_model, context_mask, alpha
 
 
 
-def dps_reconstruct(y, digit_class, *, score_model, alpha_t, beta_t, alphabar_t, sqrtab, sqrtmab, 
+def dps_reconstruct(y, digit_class, *, score_model, I, alpha_t, beta_t, alphabar_t, sqrtab, sqrtmab, 
     context_mask, A_torch, AT_torch, D, M, image_shape, num_steps, zeta_scale, diffusion_step_noise_scale, generator=None):
 
     """Run a complete DPS reconstruction and return the reconstructed images.
@@ -139,6 +141,8 @@ def dps_reconstruct(y, digit_class, *, score_model, alpha_t, beta_t, alphabar_t,
         Class label, either shared across the batch or one label per image.
     score_model : callable
         Conditional diffusion model predicting the noise in ``x_t``.
+    I: int
+        Number of timsteps in the Diffusion process that you want to use.
     alpha_t, beta_t, alphabar_t, sqrtab, sqrtmab : torch.Tensor
         Diffusion schedules loaded from the trained model checkpoint. They
         must share a device and have the same length. The final schedule
@@ -206,6 +210,7 @@ def dps_reconstruct(y, digit_class, *, score_model, alpha_t, beta_t, alphabar_t,
     if zeta_scale < 0 or diffusion_step_noise_scale < 0:
         raise ValueError("zeta_scale and diffusion_step_noise_scale must be non-negative.")
 
+
     batch_size = y.shape[0]
     shape = _image_batch_shape(image_shape, batch_size)
 
@@ -226,7 +231,7 @@ def dps_reconstruct(y, digit_class, *, score_model, alpha_t, beta_t, alphabar_t,
     diffusion_step_noise_schedule = torch.linspace(0.0, diffusion_step_noise_scale, I)
     
     # initilize the image
-    x = torch.randn((B, 1, 28, 28), device=device)
+    x = torch.randn((batch_size, 1, 28, 28), device=device)
 
     #DPS 
     # Process selected timesteps from highest noise to lowest noise.
