@@ -100,13 +100,14 @@ def dps_step(x_t, timestep, y, digit_class, *, next_timestep, score_model, conte
     else:
         noise = noise.to(device=device, dtype=dtype)
 
-    x_prev = posterior_mean + diffusion_step_noise_scale * posterior_std * noise
+    x_next = posterior_mean + diffusion_step_noise_scale * posterior_std * noise
 
     # Reconstruction step (make sure the image looks similar to the data)
     for k in range(iter_sirt):
-        x_0 , data_consistency_update = sirt_method(A_torch, AT_torch, x_0, y, D, M, zeta)
-    
-    return x_0.detach(), x_prev.detach()
+        x_next , data_consistency_update = sirt_method(A_torch, AT_torch, x_0, y, D, M, zeta)
+        x_next = x_next + data_consistency_update
+        
+    return x_next.detach()
 
 
 
