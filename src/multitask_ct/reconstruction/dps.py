@@ -104,9 +104,9 @@ def dps_step(x_t, timestep, y, digit_class, *, next_timestep, score_model, conte
 
     # Reconstruction step (make sure the image looks similar to the data)
     for k in range(iter_sirt):
-        x_next , data_consistency_update = sirt_method(A_torch, AT_torch, x_0, y, D, M, zeta)
+        _ , data_consistency_update = sirt_method(A_torch, AT_torch, x_0, y, D, M, zeta)
         x_next = x_next + data_consistency_update
-        
+
     return x_next.detach()
 
 
@@ -229,7 +229,7 @@ def dps_reconstruct(y, digit_class, *, score_model, alpha_t, beta_t, alphabar_t,
         step_noise = torch.randn(x.shape, device=x.device, dtype=x.dtype, generator=generator)
 
         #use function for one step
-        x, _ = dps_step(
+        x = dps_step(
             x,
             timestep,
             y,
