@@ -104,10 +104,9 @@ def dps_step(x_t, timestep, y, digit_class, *, next_timestep, score_model, conte
 
     # Reconstruction step (make sure the image looks similar to the data)
     for k in range(iter_sirt):
-        _ , data_consistency_update = sirt_method(A_torch, AT_torch, x_0, y, D, M, zeta)
-        x_0 = x_prev + data_consistency_update
+        x_0 , data_consistency_update = sirt_method(A_torch, AT_torch, x_0, y, D, M, zeta)
     
-    return x_prev.detach(), x_0.detach()
+    return x_0.detach(), x_prev.detach()
 
 
 
@@ -145,6 +144,7 @@ def dps_reconstruct(y, digit_class, *, score_model, alpha_t, beta_t, alphabar_t,
     generator : torch.Generator, optional
         Random generator used to initialize the image and sample step noise.
     """
+    device = y.device
 
     #checks
     if not isinstance(y, torch.Tensor) or y.ndim < 2:
@@ -171,7 +171,7 @@ def dps_reconstruct(y, digit_class, *, score_model, alpha_t, beta_t, alphabar_t,
         raise ValueError(f"Diffusion schedules must have equal lengths; got {lengths}.")
 
     schedule_devices = {schedule.device for schedule in schedules.values()}
-    if schedule_devices != {y.device}:
+    if schedule_devices != {device}:
         raise ValueError("y and all diffusion schedules must be on the same device.")
 
     # ddpm_schedules creates T + 1 values; the sampler uses indices 0 ... T-1.
@@ -249,8 +249,7 @@ def dps_reconstruct(y, digit_class, *, score_model, alpha_t, beta_t, alphabar_t,
             zeta=zeta_schedule[schedule_index],
             diffusion_step_noise_scale=diffusion_step_noise_schedule[schedule_index],
             num_diffusion_steps=num_diffusion_steps,
-            noise=step_noise
-        )
+            noise=step_noise)
 
     return x
 
