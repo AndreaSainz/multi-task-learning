@@ -3,7 +3,7 @@ from collections.abc import Sequence
 import numpy as np
 import torch
 
-from ..ct.sirt import sirt_method
+from multitask_ct.ct.sirt import sirt_method
 
 # these two functions is to make sure that the values are in the correct shape and type for the diffusion model or the DPS itself
 def _batch_vector(value, *, batch_size, device, dtype, name):
@@ -20,31 +20,6 @@ def _batch_vector(value, *, batch_size, device, dtype, name):
 
     return tensor
 
-
-def _image_batch_shape(image_shape, batch_size):
-    """Return a batch image shape from CHW, HW, or BCHW input."""
-    shape = tuple(int(size) for size in image_shape)
-
-    if any(size <= 0 for size in shape):
-        raise ValueError(f"All image dimensions must be positive; got {shape}.")
-
-    if len(shape) == 2:  # (H, W), assume one channel
-        return (batch_size, 1, *shape)
-
-    if len(shape) == 3:  # (C, H, W)
-        return (batch_size, *shape)
-
-    if len(shape) == 4:  # (B, C, H, W)
-        if shape[0] != batch_size:
-            raise ValueError(
-                f"image_shape batch size must be {batch_size}; got {shape[0]}."
-            )
-        return shape
-
-    raise ValueError(
-        "image_shape must be (H, W), (C, H, W), or (B, C, H, W); "
-        f"got {shape}."
-    )
 
 # * in the parameters is to call parameter by name no by position, because there are many parameters to not mess up
 
@@ -70,11 +45,7 @@ def dps_step(x_t, timestep, y, digit_class, *, next_timestep, score_model, conte
     if not -1 <= next_timestep < timestep:
         raise ValueError( "next_timestep must be -1 or lower than timestep; got timestep={timestep}, next_timestep={next_timestep}.")
 
-     if next_timestep == -1:
-        alpha_bar_next = torch.ones_like(alpha_bar_t)
-    else:
-        alpha_bar_next = alphabar_t[next_timestep]
-
+    
     batch_size = x_t.shape[0]
     device = x_t.device
     dtype = x_t.dtype
@@ -95,7 +66,13 @@ def dps_step(x_t, timestep, y, digit_class, *, next_timestep, score_model, conte
         raise ValueError( "score_model must return a tensor with the same shape as x_t; " f"got {tuple(eps_hat.shape)} and {tuple(x_t.shape)}.")
 
     alpha_bar_t = alphabar_t[timestep]
-    denominator = 1 - alpha_bar
+    denominator = 1 - alpha_bar_t
+
+    if next_timestep == -1:
+        alpha_bar_next = torch.ones_like(alpha_bar_t)
+    else:
+        alpha_bar_next = alphabar_t[next_timestep]
+
 
     if torch.any(denominator <= 0):
         raise ValueError(f"alphabar_t[{timestep}] must be less than 1 for this update.")
@@ -126,7 +103,7 @@ def dps_step(x_t, timestep, y, digit_class, *, next_timestep, score_model, conte
     x_prev = posterior_mean + diffusion_step_noise_scale * posterior_std * noise
 
     # Reconstruction step (make sure the image looks similar to the data)
-    for k in iter_sirt:
+    for k in range(iter_sirt):
         _ , data_consistency_update = sirt_method(A_torch, AT_torch, x_0, y, D, M, zeta)
         x_0 = x_prev + data_consistency_update
     
@@ -217,7 +194,6 @@ def dps_reconstruct(y, digit_class, *, score_model, alpha_t, beta_t, alphabar_t,
 
 
     batch_size = y.shape[0]
-    shape = _image_batch_shape(image_shape, batch_size)
 
 
     # this line assure that if you want to iterate less than the diffusion number of steps you take the correct iterations.
