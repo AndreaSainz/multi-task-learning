@@ -104,7 +104,7 @@ def dps_step(x_t, timestep, y, digit_class, *, next_timestep, score_model, conte
 
     # Reconstruction step (make sure the image looks similar to the data)
     for k in range(iter_sirt):
-        _ , data_consistency_update = sirt_method(A_torch, AT_torch, x_0, y, D, M, zeta)
+        x_0 , data_consistency_update = sirt_method(A_torch, AT_torch, x_0, y, D, M, zeta)
         x_next = x_next + data_consistency_update
 
     return x_next.detach()
