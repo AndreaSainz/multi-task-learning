@@ -39,15 +39,7 @@ from multitask_ct.utils.logger import setup_logger
 torch.backends.cudnn.enabled = False
 
 
-def plot_dps_comparison(
-    ground_truth,
-    reconstructions,
-    steps_values,
-    zeta_values,
-    results_dir,
-    name,
-    batch_id,
-):
+def plot_dps_comparison(ground_truth,reconstructions, steps_values, zeta_values, results_dir, name, batch_id):
     """Plot ground truth and DPS reconstructions for each configuration."""
 
     nrows = len(steps_values)
@@ -62,41 +54,21 @@ def plot_dps_comparison(
     if vmin == vmax:
         vmax = vmin + 1e-6
 
-    fig = plt.figure(
-        figsize=(3 * ncols + 1, 2.7 * nrows),
-        constrained_layout=True,
-    )
-
-    grid = fig.add_gridspec(
-        nrows,
-        ncols + 1,
-        width_ratios=[1] * ncols + [0.05],
-    )
-
+    fig = plt.figure(figsize=(3 * ncols + 1, 2.7 * nrows),constrained_layout=True)
+    grid = fig.add_gridspec(nrows,ncols + 1,width_ratios=[1] * ncols + [0.05])
     for row, num_steps in enumerate(steps_values):
 
         # First column: ground truth.
         ax = fig.add_subplot(grid[row, 0])
 
-        ax.imshow(
-            ground_truth[0, 0].detach().cpu().numpy(),
-            cmap="gray",
-            vmin=vmin,
-            vmax=vmax,
-            interpolation="nearest",
-        )
-
+        ax.imshow( ground_truth[0, 0].detach().cpu().numpy(), cmap="gray", vmin=vmin, vmax=vmax, interpolation="nearest")
         ax.set_xticks([])
         ax.set_yticks([])
 
         for spine in ax.spines.values():
             spine.set_visible(False)
 
-        ax.set_ylabel(
-            f"Steps = {num_steps}",
-            fontsize=12,
-            labelpad=12,
-        )
+        ax.set_ylabel( f"Steps = {num_steps}", fontsize=12, labelpad=12)
 
         if row == 0:
             ax.set_title("Ground Truth", fontsize=13)
@@ -105,16 +77,8 @@ def plot_dps_comparison(
         for col, zeta in enumerate(zeta_values, start=1):
 
             ax = fig.add_subplot(grid[row, col])
-
             image = reconstructions[(num_steps, zeta)]
-
-            im = ax.imshow(
-                image[0, 0].detach().cpu().numpy(),
-                cmap="gray",
-                vmin=vmin,
-                vmax=vmax,
-                interpolation="nearest",
-            )
+            im = ax.imshow( image[0, 0].detach().cpu().numpy(), cmap="gray", vmin=vmin, vmax=vmax, interpolation="nearest")
 
             ax.set_xticks([])
             ax.set_yticks([])
@@ -123,34 +87,14 @@ def plot_dps_comparison(
                 spine.set_visible(False)
 
             if row == 0:
-                ax.set_title(
-                    rf"$\zeta = {zeta:g}$",
-                    fontsize=13,
-                )
+                ax.set_title(rf"$\zeta = {zeta:g}$", fontsize=13)
 
     # Shared colorbar spanning all rows.
     cax = fig.add_subplot(grid[:, -1])
 
-    fig.colorbar(
-        im,
-        cax=cax,
-        label="Pixel intensity",
-    )
-
-    fig.suptitle(
-        f"DPS reconstruction — Batch {batch_id}",
-        fontsize=16,
-    )
-
-    fig.savefig(
-        os.path.join(
-            results_dir,
-            f"{batch_id}_comparison_{name}.png",
-        ),
-        dpi=300,
-        bbox_inches="tight",
-    )
-
+    fig.colorbar( im, cax=cax, label="Pixel intensity")
+    fig.suptitle( f"DPS reconstruction — Batch {batch_id}", fontsize=16)
+    fig.savefig( os.path.join(results_dir,f"{batch_id}_comparison_{name}.png" ), dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
