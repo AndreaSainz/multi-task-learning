@@ -433,4 +433,5 @@ def dps_reconstruct(y, digit_class, *, score_model, alpha_t, beta_t, alphabar_t,
             num_diffusion_steps=num_diffusion_steps,
             noise=step_noise)
 
-    return x
+    ## NO SE SI ESTE CLIPPING ESTA BIEN, PERO SI NO SE ME VAN DEL RANGO
+    return x.clamp(0.0, 1.0)
