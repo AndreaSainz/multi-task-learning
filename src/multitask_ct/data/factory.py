@@ -34,5 +34,4 @@ def create_ct_dataset(operator, config: DatasetConfig) -> CTDataset:
         seed=config.seed,
         max_len=config.max_len,
         device=config.device,
-        dataset_name=config.dataset_name,
-    )
+        dataset_name=config.dataset_name)

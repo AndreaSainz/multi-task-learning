@@ -29,7 +29,9 @@ class DiffusionClassifier(nn.Module):
                 noise-prediction error. The timesteps are evenly spaced.
             temperature: Positive softmax temperature. Larger values produce
                 a flatter probability distribution; smaller values produce
-                a sharper one. It is not fitted automatically.
+                a sharper one. It is not fitted automatically. The temperature 
+                parameter can be adjusted to calibrate the probabilities produced 
+                by the diffusion-based classifier.
 
         Raises:
             ValueError: If ``temperature`` is not positive, ``num_classes``
