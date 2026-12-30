@@ -175,7 +175,7 @@ class DiffusionClassifier(nn.Module):
         return probabilities
 
     @torch.inference_mode()
-    def predict(self, images):
+    def predict(self, images, tau_step):
         """Return the most likely class index for each image.
 
         Args:
