@@ -56,7 +56,7 @@ class DiffusionClassifier(nn.Module):
         # Parameter with T+1 entries. The result depend on it but we do not need the gradient of it
         self.register_buffer( "alphabar_t", torch.as_tensor(alphabar_t, dtype=torch.float32).detach().clone())
 
-    def forward(self, images):
+    def forward(self, images, tau_step):
         """Estimate class probabilities for a batch of images.
 
         The same noisy image and Gaussian noise are used to evaluate every
@@ -88,32 +88,53 @@ class DiffusionClassifier(nn.Module):
         if num_diffusion_steps < 1:
             raise ValueError("alphabar_t should contain at least two values.")
 
-        # Select evenly spaced times on the Timestamp of the diffusion model (num_trials) 
-        # To be able to compare between classes, each time and epsilon (noise) should be shared
-        timesteps = torch.linspace( 0, num_diffusion_steps - 1, steps=self.num_trials, device=images.device ).round().long()
-
+        
         batch_size = images.shape[0]
         device = images.device
         dtype = images.dtype
-        error_sum = torch.zeros(batch_size, self.num_classes, device=device, dtype=dtype)
 
+        
         # we do not want to track gradients
         self.score_model.eval()
 
         with torch.inference_mode():
+
+            if tau_step > 0:
+                # this makes the diffussion model conditional
+                context_mask = torch.zeros( self.num_classes * batch_size, device=device, dtype=dtype)
+
+                # denoising to x_0
+                t_tau = torch.full((batch_size,), (tau_step + 1) / num_diffusion_steps, device=device, dtype=dtype)
+                context_mask_tau = torch.ones(batch_size, device=device, dtype=dtype)
+                
+                # predict noise en images using unconditional model
+                eps_tau_hat = self.score_model(images,  torch.zeros(self.num_classes * batch_size, device=device, dtype=dtype).long(), t_tau, context_mask_tau)
+                alpha_bar_tau = self.alphabar_t[tau_step].to(device=device, dtype=dtype)
+                
+                # denoising estimated \hat{x}_0 = (images - \sqrt{1 - \bar{\alpha}_\tau} * \epsilon) / \sqrt{\bar{\alpha}_\tau}
+                x_0_hat = (images - (1.0 - alpha_bar_tau).sqrt() * eps_tau_hat) / alpha_bar_tau.sqrt()
+                x_0_hat = x_0_hat.clamp(0, 1)
+            else: 
+                x_0_hat = images.clone()
+
+            # Select evenly spaced times on the Timestamp of the diffusion model (num_trials) 
+            # To be able to compare between classes, each time and epsilon (noise) should be shared
+            timesteps = torch.linspace( tau_step + 1, num_diffusion_steps - 1, steps=self.num_trials, device=images.device ).round().long()
+            error_sum = torch.zeros(batch_size, self.num_classes, device=device, dtype=dtype)
+            
             for timestep in timesteps:
                 #random gaussian noise, different for each tiem but not for each class
-                eps = torch.randn(images.shape, device=device, dtype=dtype,)
+                eps = torch.randn(x_0_hat.shape, device=device, dtype=dtype,)
 
                 #from trained model
                 alpha_bar = self.alphabar_t[timestep].to(device=device, dtype=dtype)
 
                 # Add noise to "clean" image
-                x_t = (alpha_bar.sqrt() * images+ (1.0 - alpha_bar).sqrt() * eps)
+                x_t = (alpha_bar.sqrt() * x_0_hat+ (1.0 - alpha_bar).sqrt() * eps)
 
                 # We need a copy of the image and the noise for each class 
-                x_by_class = (x_t.unsqueeze(0).expand(self.num_classes, -1, -1, -1, -1).reshape(self.num_classes * batch_size, *images.shape[1:]))
-                eps_by_class = (eps.unsqueeze(0).expand(self.num_classes, -1, -1, -1, -1).reshape(self.num_classes * batch_size, *images.shape[1:]))
+                x_by_class = (x_t.unsqueeze(0).expand(self.num_classes, -1, -1, -1, -1).reshape(self.num_classes * batch_size, *x_0_hat.shape[1:]))
+                eps_by_class = (eps.unsqueeze(0).expand(self.num_classes, -1, -1, -1, -1).reshape(self.num_classes * batch_size, *x_0_hat.shape[1:]))
 
                 #initialize labels
                 labels = torch.arange(self.num_classes, device=device).repeat_interleave(batch_size)
@@ -121,8 +142,7 @@ class DiffusionClassifier(nn.Module):
                 
                 # timestap starts in 0 and should be normalised (between 0 and 1)
                 t_model = torch.full((self.num_classes * batch_size,), (timestep.item() + 1) / num_diffusion_steps, device=device, dtype=dtype)
-                # this makes the diffussion model conditional
-                context_mask = torch.zeros( self.num_classes * batch_size, device=device, dtype=dtype,)
+               
 
                 #predicted noise
                 eps_hat = self.score_model(x_by_class, labels, t_model, context_mask)
