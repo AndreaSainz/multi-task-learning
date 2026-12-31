@@ -106,7 +106,6 @@ class DiffusionClassifier(nn.Module):
 
             if tau_step > 0:
                 # this makes the diffussion model conditional
-                context_mask = torch.zeros( self.num_classes * batch_size, device=device, dtype=dtype)
                 labels_tau = torch.zeros(batch_size, device=device, dtype=torch.long)
 
                 # denoising to x_0
@@ -123,12 +122,12 @@ class DiffusionClassifier(nn.Module):
             else: 
                 x_0_hat = images.clone()
         
-
+            context_mask = torch.zeros( self.num_classes * batch_size, device=device, dtype=dtype)
             # Select evenly spaced times on the Timestamp of the diffusion model (num_trials) 
             # To be able to compare between classes, each time and epsilon (noise) should be shared
             available_steps = num_diffusion_steps - tau_step - 1
             num_trials = min( self.num_trials, available_steps)
-            timesteps = torch.linspace( tau_step + 1, num_diffusion_steps - 1, steps=self.num_trials, device=images.device ).round().long()
+            timesteps = torch.linspace( tau_step + 1, num_diffusion_steps - 1, steps=num_trials, device=images.device ).round().long()
             error_sum = torch.zeros(batch_size, self.num_classes, device=device, dtype=dtype)
             
             for timestep in timesteps:
@@ -185,7 +184,7 @@ class DiffusionClassifier(nn.Module):
             Tensor of shape ``(batch_size,)`` containing the index of the
             highest-probability class for each image.
         """
-        return self(images).argmax(dim=1)
+        return self(images, tau_step).argmax(dim=1)
 
 
 
@@ -269,8 +268,11 @@ class ApproximatedPosteriorNoisedDiffusionClassifier(DiffusionClassifier):
 
             x_t = ( alpha_bar.sqrt() * x_0_hat + (1 - alpha_bar).sqrt() * noise)
 
-            # Compare all classes using the same noise.
-            errors = self._noise_errors( x_t, noise, timestep)
+
+            # weighted mean Square Error for all classes
+            errors = (eps_hat - eps_by_class).square()
+            errors = errors.flatten(start_dim=1).sum(dim=1)
+            errors = errors.reshape(self.num_classes, batch_size).T
 
             # APNDC — timestep-dependent weight.
             error_sum += weight * errors
